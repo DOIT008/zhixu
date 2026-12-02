@@ -54,13 +54,13 @@
       const win = windowApi.getCurrentWindow && windowApi.getCurrentWindow();
       if (win) win.close();
     },
-    // 系统窗口材质：Win11 用 Mica，Win10 自动回退 Acrylic。
-    // 必须透明窗口才可见；失败时静默降级到实色背景，不影响启动。
+    // 系统窗口材质：Acrylic 优先（半透明磨砂，透出桌面壁纸的彩色，贴近参考图），
+    // 不支持时回退 Mica。必须透明窗口才可见；失败时静默降级到 CSS 模拟玻璃。
     applyWindowMaterial: () => {
       try {
         const win = windowApi.getCurrentWindow && windowApi.getCurrentWindow();
         if (!win || typeof win.setEffects !== 'function') return Promise.resolve(false);
-        return Promise.resolve(win.setEffects({ effects: ['mica', 'acrylic'] }))
+        return Promise.resolve(win.setEffects({ effects: ['acrylic', 'mica'] }))
           .then(() => true)
           .catch(() => false);
       } catch (_) { return Promise.resolve(false); }

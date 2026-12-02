@@ -6655,7 +6655,8 @@
   async function bootstrap() {
     try {
       perf('bootstrap start');
-      // 系统窗口材质（Mica/Acrylic）异步启用，不阻塞首屏；失败时页面保持实色兜底。
+      // 系统窗口材质异步启用，不阻塞首屏。Acrylic 优先：半透明磨砂透出桌面壁纸的彩色，
+      // 贴近参考图；不支持时回退 Mica，再失败则保留 CSS 模拟玻璃兜底。
       try { Promise.resolve(api.applyWindowMaterial()).then((ok) => { if (ok) document.body.classList.add('window-material'); }).catch(() => {}); } catch (_) { /* 非 Tauri 环境忽略 */ }
       if (window.MarkdownRender && window.MarkdownRender.setResourceResolver) {
         window.MarkdownRender.setResourceResolver(resolveResourceUrl);

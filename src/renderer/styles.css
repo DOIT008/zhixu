@@ -3081,7 +3081,7 @@ body.theme-dark .report-level.warning { background: rgba(146, 64, 14, .18); colo
   --glass-blur: 26px;
 }
 
-/* 底层只保留极淡的中性明暗层次：去掉彩色渐变，避免透过玻璃抢文字注意力（静止不滚动） */
+/* 底层只保留极淡的中性明暗层次：彩色由桌面壁纸透过玻璃提供，应用不自己画彩底。 */
 html, body { background: var(--paper); }
 body::before {
   content: "";
@@ -3371,10 +3371,12 @@ body.theme-sepia .markdown-body {
 }
 
 /* ==========================================================================
-   系统窗口材质（Mica / Acrylic）
+   系统窗口材质（Acrylic 优先 / Mica 回退）+ 磨砂玻璃卡片
    --------------------------------------------------------------------------
    仅当 Tauri setEffects 成功（body.window-material）时生效：
-   标题栏 / 工具栏 / 状态栏 / 目录区透明，直接透出系统 Mica 材质；
+   窗口透明，系统 Acrylic 在底层把桌面壁纸模糊成彩色雾；
+   chrome 区（标题栏/工具栏/状态栏/目录区）用半透明白玻璃 + CSS blur
+   再叠一层，透出彩色雾并形成白描边 + 柔和投影的磨砂卡片质感（参考图）。
    编辑区与预览区强制实色（--paper-solid），保证长时间阅读对比度。
    材质不可用时 class 不添加，自动回退到上面的 CSS 模拟玻璃层。
    ========================================================================== */
@@ -3382,20 +3384,49 @@ body.window-material,
 html:has(body.window-material) { background: transparent !important; }
 body.window-material::before { display: none !important; }
 
-/* chrome 区：去掉模拟玻璃底与 CSS blur，把绘制交给系统材质 */
+/* chrome 区：半透明白玻璃 + blur，透出底层彩色雾；白描边 + 内高光形成磨砂卡片 */
 body.window-material .titlebar,
 body.window-material .toolbar,
 body.window-material .statusbar,
 body.window-material .sidebar {
-  background: transparent !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  box-shadow: none !important;
+  background: rgba(255, 255, 255, .5) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.5) !important;
+  backdrop-filter: blur(18px) saturate(1.5) !important;
+  border-color: rgba(255, 255, 255, .72) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7) !important;
 }
 body.window-material .titlebar,
-body.window-material .toolbar { border-bottom-color: var(--paper-line-soft) !important; }
-body.window-material .statusbar { border-top-color: var(--paper-line-soft) !important; }
-body.window-material .sidebar .pane-head { background: transparent !important; }
+body.window-material .toolbar { border-bottom-color: rgba(255, 255, 255, .72) !important; }
+body.window-material .statusbar { border-top-color: rgba(255, 255, 255, .72) !important; }
+body.window-material .sidebar {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 8px 32px rgba(15, 23, 42, .10) !important;
+}
+body.window-material .sidebar .pane-head { background: rgba(255, 255, 255, .28) !important; }
+
+/* 暗色主题：半透明深色玻璃，同样透出底层彩色雾 */
+body.window-material.theme-dark .titlebar,
+body.window-material.theme-dark .toolbar,
+body.window-material.theme-dark .statusbar,
+body.window-material.theme-dark .sidebar {
+  background: rgba(15, 23, 42, .58) !important;
+  border-color: rgba(148, 163, 184, .24) !important;
+  box-shadow: inset 0 1px 0 rgba(148, 163, 184, .14) !important;
+}
+body.window-material.theme-dark .titlebar,
+body.window-material.theme-dark .toolbar { border-bottom-color: rgba(148, 163, 184, .24) !important; }
+body.window-material.theme-dark .statusbar { border-top-color: rgba(148, 163, 184, .24) !important; }
+body.window-material.theme-dark .sidebar { box-shadow: inset 0 1px 0 rgba(148, 163, 184, .14) !important; }
+body.window-material.theme-dark .sidebar .pane-head { background: rgba(15, 23, 42, .3) !important; }
+
+/* 绿柔主题：半透明暖色玻璃 */
+body.window-material.theme-sepia .titlebar,
+body.window-material.theme-sepia .toolbar,
+body.window-material.theme-sepia .statusbar,
+body.window-material.theme-sepia .sidebar {
+  background: rgba(250, 246, 230, .62) !important;
+  border-color: rgba(255, 255, 248, .78) !important;
+}
+body.window-material.theme-sepia .sidebar .pane-head { background: rgba(255, 253, 240, .32) !important; }
 
 /* 阅读区：强制实色，压过各主题 .panel 的半透明模拟玻璃 */
 body.window-material #editorPane,
