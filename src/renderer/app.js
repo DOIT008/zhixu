@@ -1,17 +1,29 @@
 'use strict';
 
 (function () {
+  document.title = '知序 · app.js 已加载';
   const api = window.mdStudio;
   const $ = (id) => document.getElementById(id);
 
   if (!api) {
-    document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;color:#b91c1c">预加载脚本未加载，请在 Electron 环境中运行，而不是直接用浏览器打开 HTML。</div>';
+    const diag = `window.__TAURI__=${typeof window.__TAURI__}, core=${!!(window.__TAURI__ && window.__TAURI__.core)}, mdStudio=${typeof window.mdStudio}`;
+    document.title = '知序 · 桥接失败';
+    document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;color:#b91c1c">预加载桥接未加载，IPC 不可用。<br><br><code style="font-size:13px">' + diag + '</code></div>';
     return;
   }
+  document.title = '知序';
 
   const PERF = !!api.perfEnabled;
   const RENDER_START = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  let diagSeq = 0;
+  // 启动诊断：每一步都落盘到 diag.log，卡死前写入的节点完整保留，便于定位真机卡点。
+  function diagStep(label) {
+    diagSeq += 1;
+    const ms = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - RENDER_START);
+    try { if (api && typeof api.diagLog === 'function') api.diagLog(`#${diagSeq} +${ms}ms ${label}`); } catch (_err) { /* 诊断失败不影响功能 */ }
+  }
   function perf(label) {
+    diagStep(label);
     if (PERF) console.log(`[perf:renderer] ${label} @${Date.now()} +${Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - RENDER_START)}ms`);
   }
   perf('script start');
@@ -25,7 +37,11 @@
     }
   }
 
-  const editor = $('editor');
+  // CM6 编辑层：editor 变成代理对象，底层是 CM6 实例，textarea 仅作数据源兜底。
+  const editor = (window.CMEditor && window.CMEditor.createBridge)
+    ? window.CMEditor.createBridge($('editor'), $('cmHost'))
+    : $('editor');
+  const liveEditor = $('liveEditor');
   const gutter = $('gutter');
   const preview = $('preview');
   const tree = $('tree');
@@ -39,12 +55,14 @@
     tree: [],
     currentFile: '',
     dirty: false,
-    fontSize: 16,
-    lineHeight: 1.7,
+    fontSize: 15,          /* 与预览正文统一为 15px，源码不再比右侧大 */
+    lineHeight: 2,         /* 源码行更舒展，缓解行距拥挤 */
+    previewWidth: 760,     /* 仅预览视图正文限宽；0 = 铺满不限宽 */
     theme: 'light',
     mood: 'auto',
     syntaxHighlight: true,
     viewMode: 'split',
+    wysiwyg: false,
     focusMode: false,
     sidebarCollapsed: false,
     editorFr: 1,
@@ -64,11 +82,14 @@
 
   let previewTimer = null;
   let scrollOutlineTimer = null;
+  let scrollActiveTimer = null;   // 滚动条显形：停手后淡出
+  let edgeHoverRaf = null;        // 鼠标靠近滚动区右缘：节流判定
   let toastTimer = null;
   let autoSaveTimer = null;
   let lastAutoSaveAt = 0;
   let publishMarksTimer = null;
   let publishingMarksScan = false;
+  let publishScanFailedUntil = 0; // 网络扫描失败后的冷却截止时间，避免反复卡住界面
   let playgroundTab = 'markdown';
   let playgroundSelected = 0;
   let contextTarget = null;
@@ -80,9 +101,30 @@
   let lastSearchHits = [];
   let pendingTemplate = null; // 从模板新建时，待写入新文件内容
 
-  // 自研撤销/重做历史栈：textarea 上 document.execCommand('undo'/'redo') 不可靠
-  const history = { stack: [''], index: 0 };
+  // 自研撤销/重做历史栈：textarea 上 document.execCommand('undo'/'redo') 不可靠。
+  // 每个快照同时记住光标/选区，撤销后回到原来的编辑位置；连续单字输入合并成一步。
+  const history = { stack: [''], sels: [{ start: 0, end: 0 }], index: 0, lastTime: 0, lastWasTyping: false };
   let historyLocked = false;
+
+  function makeHistory(content) {
+    return { stack: [String(content || '')], sels: [{ start: 0, end: 0 }], index: 0 };
+  }
+
+  // 判断两次内容是否只差一个字符（插入或删除），用于把连续打字合并为一步撤销。
+  function isSingleCharEdit(prev, next) {
+    if (Math.abs(prev.length - next.length) !== 1) return false;
+    const longer = prev.length > next.length ? prev : next;
+    const shorter = prev.length > next.length ? next : prev;
+    for (let i = 0; i < longer.length; i += 1) {
+      if (longer.slice(0, i) + longer.slice(i + 1) === shorter) return true;
+    }
+    return false;
+  }
+
+  // 所见即所得编辑层：源码始终存在 textarea，liveEditor 只负责分块渲染与回写
+  let liveSource = '';
+  let liveSyncing = false;
+  let activeLiveBlock = null;
 
   // ---------- 多标签页 ----------
   function createTab(path, content) {
@@ -95,7 +137,7 @@
       dirty: false,
       lastSavedAt: null,
       scrollTop: 0,
-      history: { stack: [String(content || '')], index: 0 }
+      history: makeHistory(content)
     };
     state.tabs.push(tab);
     return tab;
@@ -185,13 +227,17 @@
     tab.lastSavedAt = state.lastSavedAt;
     tab.scrollTop = editor.scrollTop;
     tab.history.stack = history.stack.slice();
+    tab.history.sels = history.sels.slice();
     tab.history.index = history.index;
   }
 
   // 把全局 history 指向某个标签自己的历史栈
   function bindHistory(tab) {
     history.stack = tab.history.stack.slice();
+    history.sels = (tab.history.sels || history.stack.map(() => ({ start: 0, end: 0 }))).slice();
     history.index = Math.min(tab.history.index, history.stack.length - 1);
+    history.lastTime = 0;
+    history.lastWasTyping = false;
   }
 
   function renderTabs() {
@@ -200,8 +246,9 @@
     bar.innerHTML = state.tabs.map((tab) => {
       const active = tab.id === state.activeTabId;
       const dirtyDot = tab.dirty ? '<span class="tab-dirty" title="未保存"></span>' : '';
+      const fileIcon = active ? `<svg class="icon" style="width:13px;height:13px"><use href="#i-file-modern"></use></svg>` : '';
       return `<div class="tab${active ? ' active' : ''}" data-id="${tab.id}" title="${escapeHtml(tab.path || tab.name)}">`
-        + `<svg class="icon" style="width:13px;height:13px"><use href="#i-file-modern"></use></svg>`
+        + fileIcon
         + `<span class="tab-name">${escapeHtml(tab.name)}</span>${dirtyDot}`
         + `<button class="tab-close" data-close="${tab.id}" title="关闭标签">×</button></div>`;
     }).join('');
@@ -225,6 +272,7 @@
     editor.value = target.content;
     editor.setSelectionRange(0, 0);
     historyLocked = false;
+    if (isLiveMode()) refreshLiveFromSource(true);
     updateStatus();
     updateGutter();
     updateHighlight();
@@ -278,7 +326,10 @@
         historyLocked = true;
         editor.value = '';
         history.stack = [''];
+        history.sels = [{ start: 0, end: 0 }];
         history.index = 0;
+        history.lastTime = 0;
+        history.lastWasTyping = false;
         historyLocked = false;
         updateStatus();
         updateGutter();
@@ -315,7 +366,7 @@
       { title: 'GitHub Alert 提示框', desc: '> [!NOTE] / [!TIP] / [!WARNING] 等，与 VitePress 一致', syntax: '> [!NOTE]\n> 这是一条说明信息。\n\n> [!WARNING]\n> 这是一条警告信息。' },
       { title: 'Emoji 缩写', desc: ':smile: 会渲染为 😄，VitePress 默认支持', syntax: '发布成功 :tada: 记得保存 :memo: 有问题看文档 :book:' },
       { title: '自定义锚点 {#id}', desc: '在标题末尾加 {#id} 指定锚点，方便目录精确定位', syntax: '## 安装步骤 {#install}\n\n用 `#install` 就能直接跳到这里。' },
-      { title: 'raw 原样容器', desc: '::: raw 内的内容原样输出，不解析 Markdown', syntax: '::: raw\n**这段内容不会被解析**，会原样输出。\n:::' }
+      { title: 'raw 原样容器', desc: 'VitePress 的 vp-raw 包裹容器，内部 Markdown 仍会解析', syntax: '::: raw\n**这段内容仍会解析**，但字体样式与 VitePress 组件隔离。\n:::' }
     ]
   };
 
@@ -339,8 +390,11 @@
     codeGroup: { label: '代码组 code-group', syntax: '::: code-group\n\n```js [a.js]\nconst a = 1\n```\n\n```ts [b.ts]\nconst b: number = 2\n```\n\n:::' },
     codeHighlight: { label: '代码块高亮', syntax: '```js{1,3-4} title="demo.js"\nconst a = 1\nconst b = 2\nconst c = 3\nconst d = 4\n```' },
     alert: { label: 'GitHub Alert 提示框', syntax: '> [!NOTE]\n> 这是一条说明信息。' },
-    raw: { label: 'raw 原样容器', syntax: '::: raw\n**原样输出，不解析 Markdown**\n:::' }
+    raw: { label: 'raw 原样容器', syntax: '::: raw\n**内部 Markdown 仍会解析**，外层包裹 vp-raw。\n:::' }
   };
+
+  // 该对话框实现位于 bindEvents 作用域，这里用外层变量暴露给菜单/命令入口。
+  let openFrontmatterDialog = () => {};
 
   function insertSnippet(key) {
     if (key === 'frontmatter') return openFrontmatterDialog();
@@ -446,6 +500,9 @@
 
   function updateHighlight() {
     if (!highlightCode || !highlightLayer) return;
+    // CM6 自带语法高亮，旧的高亮层在 CSS 里已隐藏；继续重建整篇 HTML 是长文档
+    // 每次按键卡顿的主要来源，直接跳过。
+    if (editor.__cmView) return;
     highlightCode.innerHTML = highlightMarkdownSource(editor.value);
     highlightLayer.scrollTop = editor.scrollTop;
     highlightLayer.scrollLeft = editor.scrollLeft;
@@ -453,6 +510,14 @@
 
   function basename(filePath) {
     return String(filePath || '').split(/[\\/]/).pop() || '';
+  }
+
+  // 新建 Markdown 文件时自动补 .md：目录树只展示 md/markdown/mdx，
+  // 不带扩展名的文件会被创建成功却“看不见”，后续保存也像没生效。
+  function normalizeDocName(name) {
+    const trimmed = String(name || '').trim();
+    if (!trimmed) return '';
+    return /\.(md|markdown|mdx)$/i.test(trimmed) ? trimmed : `${trimmed}.md`;
   }
 
   // 预览资源解析：Markdown 里的相对图片路径按「当前文档所在目录」解析，
@@ -515,6 +580,49 @@
     toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
   }
 
+  // 发布后的站点地址：优先用配置里的 siteUrl（支持自定义域名），
+  // 留空则按 GitHub Pages 规则推导 https://owner.github.io/repo/。
+  function publishedSiteUrl() {
+    const gh = (state.config && state.config.github) || {};
+    const custom = String(gh.siteUrl || '').trim();
+    if (custom) {
+      // 用户常填 `docs.example.com` 这类无协议地址，直接交给系统打开会失败。
+      const withScheme = /^https?:\/\//i.test(custom) ? custom : `https://${custom}`;
+      return withScheme.replace(/\/+$/, '') + '/';
+    }
+    if (gh.owner && gh.repo) {
+      const enc = (s) => encodeURIComponent(String(s || ''));
+      const repo = String(gh.repo).replace(/\.git$/, '');
+      return `https://${enc(gh.owner)}.github.io/${enc(repo)}/`;
+    }
+    return '';
+  }
+
+  async function openPublishedSite() {
+    const url = publishedSiteUrl();
+    if (!url) { toast('请先配置站点地址或 GitHub 仓库', 'error'); return; }
+    try {
+      await api.openExternal(url);
+      log(`已打开线上站点：${url}`, 'success');
+    } catch (err) {
+      toast(`打开失败：${cleanError(err)}`, 'error');
+    }
+  }
+
+  // 带一个操作按钮的 toast，用于"发布成功 → 打开线上"这类下一步动作
+  function toastWithAction(message, actionLabel, onAction, type = 'success') {
+    const el = $('toast');
+    const icon = type === 'error' ? '#i-toast-error' : type === 'success' ? '#i-toast-success' : '#i-toast-info';
+    el.innerHTML = `<span class="toast-icon"><svg class="icon"><use href="${icon}"></use></svg></span>`
+      + `<span>${escapeHtml(stripEmoji(message))}</span>`
+      + `<button class="toast-action" id="toastActionBtn">${escapeHtml(actionLabel)}</button>`;
+    el.className = `toast show ${type}`;
+    const btn = $('toastActionBtn');
+    if (btn) btn.addEventListener('click', () => { el.className = 'toast'; onAction(); });
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = 'toast'; }, 6000);
+  }
+
   function setCustomSelectValue(id, value) {
     const root = $(id);
     if (!root) return;
@@ -531,6 +639,49 @@
   function applyFontSize() {
     document.documentElement.style.setProperty('--editor-font', `${state.fontSize}px`);
     setCustomSelectValue('sizeSelect', state.fontSize);
+  }
+
+  // 仅预览正文限宽：0 / 无效值 → none（铺满）；其余按 px 注入 CSS 变量
+  const PREVIEW_WIDTH_PRESETS = [640, 760, 900, 1000, 1200, 0];
+
+  function applyPreviewWidth() {
+    const width = Number(state.previewWidth);
+    // 铺满档用 100% 而非 none：导轨定位的 calc() 需要可计算的宽度值
+    const cssValue = width >= 400 && width <= 1600 ? `${width}px` : '100%';
+    document.documentElement.style.setProperty('--preview-max-width', cssValue);
+  }
+
+  // 宽度 UI 同步：标题栏快捷下拉 + 设置面板两处始终一致
+  function syncPreviewWidthUI() {
+    const width = Number(state.previewWidth);
+    const isPreset = PREVIEW_WIDTH_PRESETS.includes(width);
+    const quick = $('previewWidthQuick');
+    if (quick) {
+      if (isPreset) {
+        setCustomSelectValue('previewWidthQuick', String(width));
+      } else {
+        // 非预置值：让「自定义…」项显示当前数值，并选中它
+        const customBtn = quick.querySelector('.custom-select-menu button[data-value="custom"] span');
+        if (customBtn) customBtn.textContent = `${width}px`;
+        setCustomSelectValue('previewWidthQuick', 'custom');
+      }
+    }
+    const presetSel = $('previewWidthPreset');
+    const customInput = $('previewWidthCustom');
+    if (presetSel && customInput) {
+      presetSel.value = isPreset ? String(width) : 'custom';
+      customInput.value = isPreset ? '' : String(width);
+    }
+  }
+
+  // 标题栏快捷切换：即时应用 + 持久化到 config.editor.previewWidth
+  function setPreviewWidth(width) {
+    state.previewWidth = width;
+    applyPreviewWidth();
+    syncPreviewWidthUI();
+    if (!state.config) return;
+    state.config.editor = { ...(state.config.editor || {}), previewWidth: width };
+    api.saveConfig(state.config).then((saved) => { if (saved) state.config = saved; }).catch(() => {});
   }
 
   const LINE_HEIGHTS = [1, 1.15, 1.5, 1.7, 2, 2.5, 3];
@@ -566,10 +717,10 @@
   // 情绪色：全天四段都有配色，支持手动覆盖（auto/清晨/白天/黄昏/夜间）
   const MOODS = ['mood-morning', 'mood-day', 'mood-dusk', 'mood-night'];
   const MOOD_LABELS = {
-    'mood-morning': '🌅 清晨',
-    'mood-day': '☀️ 白昼',
-    'mood-dusk': '🌇 黄昏',
-    'mood-night': '🌙 夜间'
+    'mood-morning': '清晨',
+    'mood-day': '白昼',
+    'mood-dusk': '黄昏',
+    'mood-night': '夜间'
   };
   function moodByHour(hour) {
     if (hour >= 5 && hour < 11) return 'morning';
@@ -589,7 +740,7 @@
     document.body.classList.add(mood);
     // 状态栏显示当前情绪色名称，让主题色"看得见"
     const label = $('statusMood');
-    if (label) label.textContent = `${MOOD_LABELS[mood] || '☀️ 白昼'} · 情绪色`;
+    if (label) label.textContent = `${MOOD_LABELS[mood] || '白昼'} · 情绪色`;
     // 菜单选中态同步
     document.querySelectorAll('[data-mood]').forEach((el) => {
       const val = el.dataset.mood;
@@ -609,20 +760,27 @@
 
   function applyTheme() {
     const dark = state.theme === 'dark';
+    const sepia = state.theme === 'sepia';
     document.body.classList.toggle('theme-dark', dark);
+    document.body.classList.toggle('theme-sepia', sepia);
     applyMood();
     const btn = $('btnToggleTheme');
     if (btn) {
-      btn.querySelector('use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
-      btn.title = dark ? '切换到亮色主题' : '切换到暗色主题';
+      btn.querySelector('use').setAttribute('href', dark || sepia ? '#i-sun' : '#i-moon');
+      btn.title = dark ? '切换到绿柔护眼' : (sepia ? '切换到亮色主题' : '切换到暗色主题');
     }
   }
 
   function toggleTheme() {
-    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    // 亮 → 暗 → 绿柔 → 亮；按钮单点循环，所有主题都持久化到配置。
+    const order = ['light', 'dark', 'sepia'];
+    state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
     applyTheme();
     saveEditorConfig({ theme: state.theme });
-    toast(state.theme === 'dark' ? '晚安模式，已切到暗色 🌙' : '早安模式，已切到亮色 ☀️', 'success');
+    const message = state.theme === 'dark' ? '晚安模式，已切到暗色 🌙'
+      : state.theme === 'sepia' ? '护眼模式，已切到绿柔纸面 🌿'
+      : '早安模式，已切到亮色 ☀️';
+    toast(message, 'success');
   }
 
   function saveLineHeight() {
@@ -655,26 +813,32 @@
   let lastSaveLevel = null;
 
   function updateStatus() {
-    $('statusWorkspace').textContent = `工作区：${state.workspace || '未选择'}`;
+    const ws = state.workspace || '';
+    const wsEl = $('statusWorkspace');
+    if (ws) {
+      const parts = String(ws).replace(/\\/g, '/').replace(/\/+$/, '').split('/');
+      const wsName = parts[parts.length - 1] || ws;
+      const fileCount = state.tabs ? state.tabs.length : 0;
+      wsEl.textContent = `工作区：${wsName}${fileCount ? ` · ${fileCount} 文件` : ''}`;
+      wsEl.title = ws;
+    } else {
+      wsEl.textContent = '工作区：未选择';
+      wsEl.removeAttribute('title');
+    }
     $('statusFile').textContent = `文件：${state.currentFile ? basename(state.currentFile) : '—'}`;
 
     // 文档状态：徽章已从头部移除，仅保留底部状态栏
     const saveLevel = state.dirty ? 'busy' : (state.currentFile ? 'ok' : '');
-    let saveText;
-    let saveEmoji;
-    if (state.dirty) {
-      saveText = '未保存';
-      saveEmoji = '✏️';
-    } else if (state.currentFile) {
-      saveText = '已保存';
-      saveEmoji = '✅';
-    } else {
-      saveText = '就绪';
-      saveEmoji = '🌿';
-    }
-    // 从未保存 → 已保存时，状态点轻微回弹（情感化反馈）
+    const saveText = state.dirty ? '未保存' : (state.currentFile ? '已保存' : '就绪');
+    // 从未保存 → 已保存时：状态点回弹 + 文字确认 + 短暂高亮，明确反馈保存已生效
     const justSaved = lastSaveLevel === 'busy' && saveLevel === 'ok';
-    $('statusSave').innerHTML = `<span class="status-dot ${saveLevel}${justSaved ? ' saved-pop' : ''}"></span><span class="status-emoji">${saveEmoji}</span>${saveText}`;
+    const statusEl = $('statusSave');
+    statusEl.innerHTML = `<span class="status-dot ${saveLevel}${justSaved ? ' saved-pop' : ''}"></span>${justSaved ? '已保存 ✓' : saveText}`;
+    if (justSaved) {
+      statusEl.classList.remove('save-flash');
+      void statusEl.offsetWidth;
+      statusEl.classList.add('save-flash');
+    }
     lastSaveLevel = saveLevel;
 
     // 目录树当前文件标记未保存
@@ -685,14 +849,29 @@
     updateDocStats();
   }
 
+  function updateCurrentLine() {
+    const el = $('currentLine');
+    if (!el) return;
+    const before = editor.value.slice(0, editor.selectionStart);
+    const lineIndex = before.split('\n').length - 1;
+    const lineHeight = parseFloat(getComputedStyle($('editor')).lineHeight) || 24;
+    const paddingTop = parseFloat(getComputedStyle($('editor')).paddingTop) || 14;
+    const top = paddingTop + lineIndex * lineHeight - editor.scrollTop;
+    el.style.top = `${top}px`;
+    el.style.display = (top + lineHeight < 0 || top > editor.clientHeight) ? 'none' : '';
+  }
+
   function updateCursor() {
     const before = editor.value.slice(0, editor.selectionStart);
     const lines = before.split('\n');
     $('statusCursor').textContent = `行 ${lines.length}，列 ${lines[lines.length - 1].length + 1}`;
+    updateCurrentLine();
     syncOutlineToCursor();
   }
 
   function updateGutter() {
+    // CM6 模式下行号槽被 CSS 隐藏，无需每次输入都重建几百上千行文本。
+    if (editor.__cmView) return;
     const count = editor.value.split('\n').length;
     gutter.textContent = Array.from({ length: count }, (_unused, index) => String(index + 1)).join('\n');
     gutter.scrollTop = editor.scrollTop;
@@ -700,32 +879,423 @@
 
   function schedulePreview() {
     clearTimeout(previewTimer);
-    previewTimer = setTimeout(renderPreview, 140);
+    // 长文档全量 Markdown + 代码高亮较重，放长防抖窗口，避免每个按键都重排预览；
+    // 短文档保持 140ms 的即时反馈。
+    const delay = editor.value.length > 80000 ? 320 : 140;
+    previewTimer = setTimeout(renderPreview, delay);
   }
 
   let cachedHeadings = [];
   let scrollSyncLock = false;
 
-  function renderPreview() {
-    preview.innerHTML = window.MarkdownRender.render(editor.value);
-    cachedHeadings = window.MarkdownRender.getHeadings(editor.value);
+  // VitePress code-group：按标签名记住上次选中的 tab，跨文档同步（localStorage）。
+  // 存储结构 { "npm": true, ... }，value 为该标签是否处于选中态。
+  const CODE_TAB_KEY = 'zhixu-code-tab';
+  function readCodeTabs() {
+    try { return JSON.parse(localStorage.getItem(CODE_TAB_KEY) || '{}'); } catch (_err) { return {}; }
+  }
+  function rememberCodeTabs(labels, selectedLabel) {
+    if (!selectedLabel) return;
+    const all = readCodeTabs();
+    labels.forEach((name) => { all[name] = false; });
+    all[selectedLabel] = true;
+    try { localStorage.setItem(CODE_TAB_KEY, JSON.stringify(all)); } catch (_err) { /* 忽略 */ }
+  }
+  function applyCodeTabs() {
+    const all = readCodeTabs();
+    preview.querySelectorAll('.vp-code-group').forEach((groupEl) => {
+      const tabs = Array.from(groupEl.querySelectorAll('.vp-code-tab'));
+      // VitePress 行为：同名标签在所有代码组里同步选中。
+      const selected = tabs.find((tab) => all[tab.textContent.trim()] === true);
+      if (!selected) {
+        // 没命中记忆就退回本组第一个（渲染时的默认）。
+        tabs.forEach((tab, pos) => tab.classList.toggle('active', pos === 0));
+        groupEl.querySelectorAll('.vp-code-panel').forEach((panel) => {
+          panel.classList.toggle('active', panel.dataset.index === '0');
+        });
+        return;
+      }
+      const index = selected.dataset.index;
+      tabs.forEach((tab) => tab.classList.toggle('active', tab === selected));
+      groupEl.querySelectorAll('.vp-code-panel').forEach((panel) => {
+        panel.classList.toggle('active', panel.dataset.index === index);
+      });
+    });
+  }
+
+  // Shiki 主包（1.5MB WASM + 语法）：首屏完全不加载，用内置正则高亮先出画面；
+  // 界面可交互后空闲注入，init 完成后再择机重绘，避免启动最初几秒主线程被占满。
+  let shikiRequested = false;
+  function loadShikiWhenIdle() {
+    if (shikiRequested) return;
+    shikiRequested = true;
+    const run = () => {
+      const script = document.createElement('script');
+      script.src = 'vendor/shiki.js';
+      script.onload = () => {
+        if (!window.ShikiBundle || typeof window.ShikiBundle.init !== 'function') return;
+        window.ShikiBundle.init().then((ready) => {
+          if (!ready) return;
+          perf('shiki ready');
+          // 700 节长文档切 Shiki 约 200ms。启动宽限期内用户最可能首次点击，
+          // 此时若重绘会让点击像卡死；等宽限期过后、且真正空闲时才升级高亮。
+          let upgraded = false;
+          const upgrade = () => {
+            if (upgraded) return;
+            upgraded = true;
+            renderPreview(true);
+            perf('shiki upgraded');
+          };
+          const GRACE_MS = 2500;
+          const afterGrace = () => {
+            if (window.requestIdleCallback) window.requestIdleCallback(upgrade, { timeout: 6000 });
+            else setTimeout(upgrade, 300);
+          };
+          setTimeout(() => { afterGrace(); loadShikiExtra(); }, GRACE_MS);
+        }).catch(() => { /* 降级到正则高亮 */ });
+      };
+      document.head.appendChild(script);
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 2500 });
+    else setTimeout(run, 1000);
+  }
+
+  // Shiki 长尾语言包：主包就绪后，其余 grammar 在空闲时从 vendor/shiki-extra.js 注入。
+  let shikiExtraRequested = false;
+  function loadShikiExtra() {
+    if (shikiExtraRequested) return;
+    shikiExtraRequested = true;
+    const run = () => {
+      const script = document.createElement('script');
+      script.src = 'vendor/shiki-extra.js';
+      script.onload = () => {
+        if (!window.ShikiBundle || typeof window.ShikiBundle.loadExtra !== 'function' || !window.ShikiExtraLangs) return;
+        window.ShikiBundle.loadExtra(window.ShikiExtraLangs).then((ok) => {
+          if (ok) renderPreview(true);
+        }).catch(() => { /* 长尾语言加载失败时保留正则降级 */ });
+      };
+      document.head.appendChild(script);
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 4000 });
+    else setTimeout(run, 1500);
+  }
+
+  let lastRenderedSource = null;
+  let lastHeadingsSource = null;
+  function renderPreview(force) {
+    const source = editor.value;
+    // 内容未变时跳过全量重渲染：长文档每次输入都重新跑 Markdown + Shiki 是主要开销。
+    // 需要强制重绘的场景（Shiki / KaTeX 就绪、手动刷新）传 force=true。
+    if (!force && source === lastRenderedSource) return;
+    lastRenderedSource = source;
+    if (isLiveMode()) refreshLiveFromSource();
+    preview.innerHTML = window.MarkdownRender.render(source);
+    applyCodeTabs();
+    // getHeadings 会再扫一遍源码；源码没变时（如 Shiki 就绪强制重绘）直接复用。
+    if (source !== lastHeadingsSource) {
+      cachedHeadings = window.MarkdownRender.getHeadings(source);
+      lastHeadingsSource = source;
+    }
     renderOutline();
     renderOutlineRail();
   }
 
-  // 编辑区滚动时按比例带动预览区滚动，避免来回触发用锁 + rAF
+  // ---------- 经典源码 + 预览模式 ----------
+  // 回到源码编辑 + 右侧预览的工作方式；所见即所得合一层不再使用。
+  function isLiveMode() { return false; }
+
+  function splitMarkdownBlocks(source) {
+    const text = String(source ?? '').replace(/\r\n?/g, '\n');
+    if (!text) return [];
+    const lines = text.split('\n');
+    const blocks = [];
+    const blank = (line) => !line.trim();
+    const fence = (line) => /^\s*```/.test(line);
+    const container = (line) => /^\s*:::/.test(line);
+    const math = (line) => /^\s*\$\$\s*$/.test(line) || /^\s*\$\$\s*\S/.test(line);
+    const heading = (line) => /^\s{0,3}#{1,6}\s+/.test(line);
+    const hr = (line) => /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line);
+    const list = (line) => /^\s*([-*+]|\d+[.)])\s+/.test(line);
+    const quote = (line) => /^\s*>\s?/.test(line);
+    const table = (line) => /^\s*\|/.test(line) && /\|\s*$/.test(line);
+    const special = (line) => blank(line) || fence(line) || container(line) || math(line)
+      || heading(line) || hr(line) || list(line) || quote(line) || table(line);
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (blank(line)) { blocks.push(''); i += 1; continue; }
+      if (fence(line) || container(line)) {
+        const close = fence(line) ? /^\s*```\s*$/ : /^\s*:::\s*$/;
+        const start = i;
+        i += 1;
+        while (i < lines.length && !close.test(lines[i])) i += 1;
+        if (i < lines.length) i += 1;
+        blocks.push(lines.slice(start, i).join('\n'));
+        continue;
+      }
+      if (math(line)) {
+        const start = i;
+        if (/^\s*\$\$\s*$/.test(line)) {
+          i += 1;
+          while (i < lines.length && !/^\s*\$\$\s*$/.test(lines[i])) i += 1;
+          if (i < lines.length) i += 1;
+        } else {
+          i += 1;
+        }
+        blocks.push(lines.slice(start, i).join('\n'));
+        continue;
+      }
+      if (heading(line) || hr(line)) { blocks.push(line); i += 1; continue; }
+      if (list(line)) {
+        const start = i;
+        i += 1;
+        while (i < lines.length && (list(lines[i]) || /^\s{2,}\S/.test(lines[i]))) i += 1;
+        blocks.push(lines.slice(start, i).join('\n'));
+        continue;
+      }
+      if (quote(line)) {
+        const start = i;
+        i += 1;
+        while (i < lines.length && quote(lines[i])) i += 1;
+        blocks.push(lines.slice(start, i).join('\n'));
+        continue;
+      }
+      if (table(line)) {
+        const start = i;
+        i += 1;
+        while (i < lines.length && table(lines[i])) i += 1;
+        blocks.push(lines.slice(start, i).join('\n'));
+        continue;
+      }
+      const start = i;
+      i += 1;
+      while (i < lines.length && !special(lines[i])) i += 1;
+      blocks.push(lines.slice(start, i).join('\n'));
+    }
+    return blocks;
+  }
+
+  function renderLiveBlockHtml(md) {
+    if (!md.trim()) return '<p><br></p>';
+    try {
+      return window.MarkdownRender.render(md, false);
+    } catch (_err) {
+      return `<p>${window.MarkdownRender.escapeHtml(md)}</p>`;
+    }
+  }
+
+  function makeLiveBlock(md, rendered) {
+    const el = document.createElement('div');
+    el.className = 'live-block';
+    el.setAttribute('contenteditable', 'true');
+    el.setAttribute('spellcheck', 'false');
+    el.dataset.md = md;
+    const showRendered = rendered !== false;
+    el.dataset.rendered = showRendered ? '1' : '0';
+    if (showRendered) el.innerHTML = renderLiveBlockHtml(md);
+    else { el.textContent = md; el.classList.add('editing'); }
+    return el;
+  }
+
+  function collectLiveSource() {
+    return Array.from(liveEditor.children)
+      .map((el) => (el.dataset.md !== undefined ? el.dataset.md : el.textContent))
+      .join('\n');
+  }
+
+  function setLiveCaret(el, offset) {
+    const sel = window.getSelection();
+    if (!sel) return;
+    if (!el.firstChild) el.appendChild(document.createTextNode(''));
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node = el.firstChild;
+    let target = node;
+    let targetOffset = Math.max(0, offset);
+    let remaining = Math.max(0, offset);
+    let current;
+    while ((current = walker.nextNode())) {
+      const len = current.nodeValue.length;
+      if (remaining <= len) { target = current; targetOffset = remaining; break; }
+      remaining -= len;
+    }
+    node = target;
+    const range = document.createRange();
+    range.setStart(node, Math.min(targetOffset, node.nodeValue.length));
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function getLiveCaretOffset(el) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return 0;
+    const range = sel.getRangeAt(0).cloneRange();
+    range.selectNodeContents(el);
+    range.setEnd(sel.anchorNode, sel.anchorOffset);
+    return range.toString().length;
+  }
+
+  function syncTextareaSelectionFromLive() {
+    if (!isLiveMode()) return;
+    const block = activeLiveBlock || (document.activeElement && document.activeElement.closest
+      ? document.activeElement.closest('.live-block') : null);
+    if (!block || !liveEditor.contains(block)) return;
+    const blocks = Array.from(liveEditor.children);
+    const index = blocks.indexOf(block);
+    if (index < 0) return;
+    let offset = 0;
+    for (let i = 0; i < index; i += 1) offset += (blocks[i].dataset.md || '').length + 1;
+    offset += getLiveCaretOffset(block);
+    editor.setSelectionRange(offset, offset);
+  }
+
+  function beginLiveEdit(block, offset) {
+    if (!block || !liveEditor.contains(block)) return;
+    if (activeLiveBlock && activeLiveBlock !== block) finishLiveEdit(activeLiveBlock);
+    activeLiveBlock = block;
+    if (block.dataset.rendered !== '0') {
+      block.dataset.rendered = '0';
+      block.textContent = block.dataset.md || '';
+      block.classList.add('editing');
+    }
+    setLiveCaret(block, typeof offset === 'number' ? offset : (block.dataset.md || '').length);
+    syncTextareaSelectionFromLive();
+    updateCursor();
+  }
+
+  function finishLiveEdit(block) {
+    if (!block || block.dataset.rendered === '1') return;
+    block.dataset.md = block.textContent.replace(/\r\n?/g, '\n');
+    block.dataset.rendered = '1';
+    block.classList.remove('editing');
+    block.innerHTML = renderLiveBlockHtml(block.dataset.md);
+    if (activeLiveBlock === block) activeLiveBlock = null;
+    liveSource = collectLiveSource();
+  }
+
+  function buildLiveBlocks(source, focusIndex, focusOffset) {
+    const blocks = splitMarkdownBlocks(source);
+    const frag = document.createDocumentFragment();
+    if (!blocks.length) frag.appendChild(makeLiveBlock('', true));
+    else blocks.forEach((md) => frag.appendChild(makeLiveBlock(md, true)));
+    liveEditor.replaceChildren(frag);
+    liveSource = source;
+    activeLiveBlock = null;
+    if (typeof focusIndex === 'number') {
+      const target = liveEditor.children[Math.max(0, Math.min(focusIndex, liveEditor.children.length - 1))];
+      if (target) beginLiveEdit(target, focusOffset);
+    }
+  }
+
+  function refreshLiveFromSource(force) {
+    if (!isLiveMode()) return;
+    const source = editor.value;
+    if (!force && source === liveSource) return;
+    const block = activeLiveBlock;
+    let index = -1;
+    let offset = 0;
+    if (block && liveEditor.contains(block)) {
+      index = Array.from(liveEditor.children).indexOf(block);
+      offset = getLiveCaretOffset(block);
+    }
+    buildLiveBlocks(source, index >= 0 ? index : null, offset);
+  }
+
+  function pushLiveSource() {
+    if (!activeLiveBlock || !liveEditor.contains(activeLiveBlock)) return;
+    activeLiveBlock.dataset.md = activeLiveBlock.textContent.replace(/\r\n?/g, '\n');
+    liveSource = collectLiveSource();
+    syncTextareaSelectionFromLive();
+    liveSyncing = true;
+    editor.value = liveSource;
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    setTimeout(() => { liveSyncing = false; }, 0);
+    updateCursor();
+  }
+
+  function syncWysiwygButton() {
+    // 经典模式：不使用所见即所得合一层，移除 wysiwyg 标记以恢复源码/预览分栏。
+    state.wysiwyg = false;
+    document.body.classList.remove('wysiwyg');
+  }
+
+  function setWysiwyg(enabled, persist = true) {
+    // 保留函数签名兼容残留调用，但当前固定为源码+预览模式，不允许开启合一。
+    state.wysiwyg = false;
+    syncWysiwygButton();
+  }
+
+  // 编辑区滚动带动预览：按"标题语义区间"对齐，而非全文比例。
+  // 比例法在代码块/长段落后会错位（源码行多、预览行少），语义法以标题为锚点：
+  // 视口顶部行落在哪两个标题之间，就按区间内偏移映射到预览对应两个标题之间。
+  // 无标题时回退到比例法，保证仍然可用。避免来回触发用锁 + rAF。
   function syncPreviewScroll() {
     const cfg = state.config && state.config.editor;
-    if (!cfg || cfg.scrollSync === false) return;
+    // 配置尚未加载完成时不阻塞同步（scrollSync 默认开启），只有显式关闭才跳过
+    if (cfg && cfg.scrollSync === false) return;
     if (scrollSyncLock || document.body.classList.contains('mode-editor')) return;
-    const body = $('previewBody');
+    // 实际滚动容器是 #preview（.markdown-body 带 overflow:auto），不是外层 #previewBody。
+    const body = $('preview');
     if (!body || body.scrollHeight <= body.clientHeight) return;
-    const editorRange = editor.scrollHeight - editor.clientHeight;
+    // CM6 模式下优先用真实滚动容器的值（editor 代理的 scrollTop 在桥接里可能滞后）
+    const view = editor.__cmView;
+    const editorTop = view ? view.scrollDOM.scrollTop : editor.scrollTop;
+    const editorHeight = view ? view.scrollDOM.clientHeight : editor.clientHeight;
+    const editorScrollH = view ? view.scrollDOM.scrollHeight : editor.scrollHeight;
+    const editorRange = editorScrollH - editorHeight;
     if (editorRange <= 0) return;
-    const ratio = Math.min(1, Math.max(0, editor.scrollTop / editorRange));
-    const previewRange = body.scrollHeight - body.clientHeight;
+
+    let targetTop = null;
+    if (view && cachedHeadings.length) {
+      // 视口顶部对应的文档行（CM6 lineBlockAtHeight 的坐标相对 documentTop）
+      let topLine = 0;
+      try {
+        const block = view.lineBlockAtHeight(Math.max(0, editorTop - view.documentTop));
+        topLine = view.state.doc.lineAt(block.from).number - 1; // cachedHeadings.line 是 0-based
+      } catch (_) { /* 回退比例法 */ }
+
+      if (topLine >= 0) {
+        // 找 topLine 所在标题区间：[cur, next)
+        let i = -1;
+        for (let k = 0; k < cachedHeadings.length; k++) {
+          if (cachedHeadings[k].line <= topLine) i = k;
+          else break;
+        }
+        if (i >= 0) {
+          const cur = cachedHeadings[i];
+          const next = cachedHeadings[i + 1];
+          const curEl = body.querySelector(`[id="${CSS.escape(cur.id)}"]`);
+          if (curEl) {
+            const base = Math.max(0, curEl.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop);
+            if (next) {
+              const nextEl = body.querySelector(`[id="${CSS.escape(next.id)}"]`);
+              if (nextEl) {
+                const end = Math.max(base + 1, nextEl.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop);
+                // 源码里的区间跨度（行），用于算偏移比例
+                const span = Math.max(1, next.line - cur.line);
+                const ratio = Math.min(1, Math.max(0, (topLine - cur.line) / span));
+                targetTop = base + ratio * (end - base);
+              }
+            } else {
+              // 最后一个标题：区间到文档末尾
+              const span = Math.max(1, view.state.doc.lines - 1 - cur.line);
+              const ratio = Math.min(1, Math.max(0, (topLine - cur.line) / span));
+              targetTop = base + ratio * Math.max(0, (body.scrollHeight - body.clientHeight) - base);
+            }
+          }
+        } else {
+          // 顶部还在第一个标题之前：滚到预览顶部
+          targetTop = 0;
+        }
+      }
+    }
+
+    if (targetTop === null) {
+      const ratio = Math.min(1, Math.max(0, editorTop / editorRange));
+      targetTop = ratio * (body.scrollHeight - body.clientHeight);
+    }
     scrollSyncLock = true;
-    body.scrollTop = ratio * previewRange;
+    body.scrollTop = Math.max(0, Math.min(body.scrollHeight - body.clientHeight, targetTop));
     syncPreviewOutlineScroll();
     requestAnimationFrame(() => { scrollSyncLock = false; });
   }
@@ -821,6 +1391,18 @@
     markOutlineActive(activeId);
   }
 
+  // 预览区滚动到指定标题：直接设置滚动位置，避开 scrollIntoView 在焦点切换/嵌套容器下被中断
+  function scrollPreviewTo(id) {
+    const target = preview.querySelector(`[id="${CSS.escape(id)}"]`);
+    if (!target) return;
+    const top = Math.max(0, target.getBoundingClientRect().top - preview.getBoundingClientRect().top + preview.scrollTop);
+    scrollSyncLock = true;
+    preview.scrollTop = top;
+    markOutlineActive(id);
+    markOutlineRailActive(id);
+    requestAnimationFrame(() => { scrollSyncLock = false; });
+  }
+
   // ---------- 大纲导航 ----------
   function renderOutline() {
     const box = $('outline');
@@ -838,13 +1420,10 @@
       btn.dataset.line = String(heading.line);
       btn.dataset.id = heading.id;
       btn.title = `${'#'.repeat(heading.level)} ${heading.text}`;
-      btn.innerHTML = `<span class="outline-indent" style="width:${(heading.level - 1) * 12}px"></span><span class="outline-text">${escapeHtml(heading.text || '（无标题）')}</span>`;
+      btn.innerHTML = `<span class="outline-indent" style="width:${(heading.level - 1) * 16}px"></span><span class="outline-text">${escapeHtml(heading.text || '（无标题）')}</span>`;
       btn.addEventListener('click', () => {
         focusLine(heading.line + 1);
-        // 预览区滚动到对应标题
-        const target = preview.querySelector(`[id="${CSS.escape(heading.id)}"]`);
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        markOutlineActive(heading.id);
+        scrollPreviewTo(heading.id);
       });
       frag.appendChild(btn);
     });
@@ -880,9 +1459,7 @@
       tick.setAttribute('aria-label', `跳转到：${tick.dataset.title}`);
       tick.addEventListener('click', () => {
         focusLine(heading.line + 1);
-        markOutlineRailActive(heading.id);
-        const target = preview.querySelector(`[id="${CSS.escape(heading.id)}"]`);
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollPreviewTo(heading.id);
       });
       frag.appendChild(tick);
     });
@@ -907,17 +1484,49 @@
 
   function resetHistory(content) {
     history.stack = [String(content || '')];
+    history.sels = [{ start: 0, end: 0 }];
     history.index = 0;
+    history.lastTime = 0;
+    history.lastWasTyping = false;
   }
 
   function pushHistory() {
     if (historyLocked) return;
     const value = editor.value;
     if (history.stack[history.index] === value) return;
+    const now = Date.now();
+    const sel = { start: editor.selectionStart, end: editor.selectionEnd };
+    const prev = history.stack[history.index];
+
+    const typing = isSingleCharEdit(prev, value);
+
+    // 又改回了上一步的内容（打字后立刻删掉）：直接退回上一个快照，不留下空步骤。
+    if (history.index > 0 && value === history.stack[history.index - 1]) {
+      history.index -= 1;
+      history.lastTime = now;
+      history.lastWasTyping = false;
+      return;
+    }
+
+    // 只有“上一步也是快速打字”时才合并；否则会覆盖打字前已有的文稿状态。
+    if (history.lastWasTyping && now - history.lastTime < 600 && typing) {
+      history.stack[history.index] = value;
+      history.sels[history.index] = sel;
+      history.lastTime = now;
+      return;
+    }
+
     history.stack = history.stack.slice(0, history.index + 1);
+    history.sels = history.sels.slice(0, history.index + 1);
     history.stack.push(value);
-    if (history.stack.length > 300) history.stack.shift();
+    history.sels.push(sel);
+    if (history.stack.length > 300) {
+      history.stack.shift();
+      history.sels.shift();
+    }
     history.index = history.stack.length - 1;
+    history.lastTime = now;
+    history.lastWasTyping = typing;
   }
 
   function undo() {
@@ -928,8 +1537,11 @@
     historyLocked = true;
     history.index -= 1;
     editor.value = history.stack[history.index];
-    editor.setSelectionRange(0, 0);
+    const sel = history.sels[history.index] || { start: 0, end: 0 };
+    editor.setSelectionRange(sel.start, sel.end);
     historyLocked = false;
+    history.lastTime = 0;
+    history.lastWasTyping = false;
     markDirty();
     updateCursor();
     toast('已撤销，回到上一步 ↩️', 'success');
@@ -943,8 +1555,11 @@
     historyLocked = true;
     history.index += 1;
     editor.value = history.stack[history.index];
-    editor.setSelectionRange(editor.value.length, editor.value.length);
+    const sel = history.sels[history.index] || { start: 0, end: 0 };
+    editor.setSelectionRange(sel.start, sel.end);
     historyLocked = false;
+    history.lastTime = 0;
+    history.lastWasTyping = false;
     markDirty();
     updateCursor();
     toast('已重做，继续往前 ↪️', 'success');
@@ -958,6 +1573,7 @@
       tab.content = editor.value;
       tab.dirty = true;
       tab.history.stack = history.stack.slice();
+      tab.history.sels = history.sels.slice();
       tab.history.index = history.index;
     }
     updateStatus();
@@ -1001,6 +1617,7 @@
     state.viewMode = mode;
     document.body.classList.remove('mode-split', 'mode-editor', 'mode-preview');
     document.body.classList.add(`mode-${mode}`);
+    document.body.classList.remove('wysiwyg');
     syncFocusBar();
     syncViewButton();
     if (!persist) return;
@@ -1025,7 +1642,7 @@
     document.body.classList.toggle('focus-mode', state.focusMode);
     if (state.focusMode) {
       syncFocusBar();
-      if (state.viewMode !== 'preview') editor.focus();
+      if (state.viewMode !== 'preview') (isLiveMode() ? liveEditor : editor).focus();
     } else {
       closeFloatingMenus();
     }
@@ -1208,12 +1825,44 @@
     });
   }
 
+  // 收集整棵树里所有目录路径（用于全部折叠/展开）
+  function collectDirPaths(nodes, out) {
+    (nodes || []).forEach((node) => {
+      if (node.type === 'dir') {
+        out.push(node.path);
+        collectDirPaths(node.children, out);
+      }
+    });
+    return out;
+  }
+
+  // 根据当前展开状态更新「全部折叠/展开」按钮的图标与提示
+  function updateFoldAllButton() {
+    const btn = $('btnFoldAll');
+    if (!btn) return;
+    const dirs = collectDirPaths(state.tree || [], []);
+    const allExpanded = dirs.length > 0 && dirs.every((path) => expandedDirs.has(path));
+    const use = btn.querySelector('use');
+    if (use) use.setAttribute('href', allExpanded ? '#i-fold-all' : '#i-unfold-all');
+    btn.title = allExpanded ? '全部折叠目录' : '全部展开目录';
+  }
+
+  // 全部折叠 / 全部展开（一键切换）
+  function toggleFoldAll() {
+    const dirs = collectDirPaths(state.tree || [], []);
+    const allExpanded = dirs.length > 0 && dirs.every((path) => expandedDirs.has(path));
+    if (allExpanded) expandedDirs.clear();
+    else dirs.forEach((path) => expandedDirs.add(path));
+    refreshTree();
+  }
+
   async function refreshTree() {
     try {
       state.tree = await api.getTree();
+      updateFoldAllButton();
       tree.innerHTML = '';
       if (!state.tree.length) {
-        tree.innerHTML = '<div class="tree-empty">未选择工作区，或工作区为空。<br>点击右上角“选择”打开本地文件夹。</div>';
+        tree.innerHTML = '<div class="tree-empty">未选择工作区，或工作区为空。<br>点击右上角文件夹图标，或从菜单选择工作区。</div>';
         return;
       }
       renderTreeNodes(state.tree, tree, 0);
@@ -1230,8 +1879,11 @@
   }
 
   // 后台扫描未发布更改并更新目录树标识（静默失败、节流、无 GitHub 配置时跳过）
-  async function scanPublishMarks() {
+  async function scanPublishMarks(force = false) {
     if (publishingMarksScan) return;
+    // 冷却期：上次网络失败后 2 分钟内不再自动扫描，避免打开/保存文件时反复阻塞界面。
+    // 用户主动触发（如点击刷新目录）可传 force=true 跳过冷却。
+    if (!force && Date.now() < publishScanFailedUntil) return;
     const gh = (state.config && state.config.github) || {};
     if (!state.workspace || !gh.owner || !gh.repo || !gh.token) {
       // 没有可用的 GitHub 配置：清掉旧标识
@@ -1244,18 +1896,25 @@
     }
     publishingMarksScan = true;
     try {
+      diagStep('scanPublishMarks: before scanPublishChanges');
       const result = await api.scanPublishChanges();
-      applyPublishChangesToMarks(result);
-      await refreshTree();
+      diagStep('scanPublishMarks: got changes, before refreshTree');
+      const marksChanged = applyPublishChangesToMarks(result);
+      // 标识无变化时跳过整棵树重建：400 个节点的 DOM 重排会让首屏后的点击明显卡顿。
+      if (marksChanged) await refreshTree();
+      publishScanFailedUntil = 0; // 成功后清除冷却
+      diagStep('scanPublishMarks: done');
     } catch (err) {
       // 静默：网络/权限问题不影响正常使用，仅在日志里留痕
+      publishScanFailedUntil = Date.now() + 2 * 60 * 1000; // 失败后冷却 2 分钟
+      diagStep('scanPublishMarks: ERROR ' + cleanError(err));
       log(`未发布更改标识扫描失败：${cleanError(err)}`);
     } finally {
       publishingMarksScan = false;
     }
   }
 
-  // 把一次扫描结果转换成目录树标识映射
+  // 把一次扫描结果转换成目录树标识映射；返回标识是否真的变化
   function applyPublishChangesToMarks(result) {
     const marks = new Map();
     for (const change of (result && result.changes) || []) {
@@ -1272,8 +1931,11 @@
       }
       if (rel && change.status) marks.set(rel, change.status);
     }
+    const changed = marks.size !== state.publishMarks.size
+      || Array.from(marks).some(([key, value]) => state.publishMarks.get(key) !== value);
     state.publishMarks = marks;
     state.publishMarksActive = true;
+    return changed;
   }
 
   function scheduleScanPublishMarks(delay = 400) {
@@ -1304,6 +1966,12 @@
   // 主进程已把 currentWorkspace 指向 path；这里只负责渲染层状态切换
   async function activateWorkspace(path, message = '工作区已打开') {
     state.workspace = path;
+    // 切换工作区后重置新建文件默认位置，防止沿用上一个工作区或应用数据目录
+    newFileDir = path;
+    // 关键：Rust 端 chooseWorkspace/openWorkspace 已把 lastWorkspace 写盘，
+    // 必须同步到前端 state.config，否则随后任何 saveConfig(整份 state.config)
+    // 都会用旧快照把磁盘上的 lastWorkspace 覆盖回去，导致下次 getTree 读到空。
+    if (state.config) state.config.lastWorkspace = path;
     state.tabs = [];
     state.activeTabId = '';
     state.currentFile = '';
@@ -1774,12 +2442,15 @@
           icon: isFolder ? 'i-new-folder' : 'i-file-plus'
         });
         if (value === null) return;
+        const finalName = isFolder ? value : normalizeDocName(value);
+        if (!finalName) return;
         const created = isFolder
-          ? await api.createFolder(parentDir, value)
-          : await api.createFile(parentDir, value);
+          ? await api.createFolder(parentDir, finalName)
+          : await api.createFile(parentDir, finalName);
+        if (!created || !created.path) throw new Error('未获得新文件路径，请重试');
         if (isFolder) expandedDirs.add(created.path);
         await refreshTree();
-        if (isFolder) toast(`已新建文件夹：${created.name}`, 'success');
+        if (isFolder) toast(`已新建文件夹：${created.name || basename(created.path)}`, 'success');
         else await openFile(created.path);
         return;
       }
@@ -1906,7 +2577,10 @@
             historyLocked = true;
             editor.value = '';
             history.stack = [''];
+            history.sels = [{ start: 0, end: 0 }];
             history.index = 0;
+            history.lastTime = 0;
+            history.lastWasTyping = false;
             historyLocked = false;
             updateGutter();
             updateHighlight();
@@ -2062,6 +2736,7 @@
       // 允许工作区外的单个文件（例如“最近打开”里的文件）被读取和保存
       await api.grantPath(filePath);
       const result = await api.readFile(filePath);
+      if (!result || !result.path) throw new Error('文件内容读取为空，请确认文件仍存在');
       // 未保存状态保留在各自标签中，不再强制弹窗覆盖
       const tab = createTab(result.path, result.content);
       syncActiveTab();
@@ -2100,7 +2775,7 @@
     for (let i = 0; i < idx; i += 1) offset += lines[i].length + 1;
     editor.focus();
     editor.setSelectionRange(offset, offset + (lines[idx] || '').length);
-    const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 24;
+    const lineHeight = parseFloat(getComputedStyle($('editor')).lineHeight) || 24;
     editor.scrollTop = Math.max(0, idx * lineHeight - editor.clientHeight / 2 + lineHeight);
     gutter.scrollTop = editor.scrollTop;
     highlightLayer.scrollTop = editor.scrollTop;
@@ -2235,8 +2910,9 @@
   async function openNewFileDialog(template) {
     pendingTemplate = template || null;
     $('newFileName').value = template ? `${template.name.replace(/[\\/:*?"<>|]/g, '-')}.md` : '';
-    // 默认位置：当前工作区，没有则用主目录
-    let dir = newFileDir;
+    // 默认位置始终优先当前工作区；忽略可能残留的旧目录（如应用数据目录），
+    // 避免新建文件落在工作区外导致目录栏不刷新。
+    let dir = state.workspace || newFileDir;
     if (!dir) {
       try { dir = (await api.getDefaultSaveDir()) || ''; } catch (_err) { dir = ''; }
     }
@@ -2259,8 +2935,8 @@
   }
 
   async function confirmNewFile() {
-    const name = $('newFileName').value.trim();
-    if (!name) {
+    const rawName = $('newFileName').value.trim();
+    if (!rawName) {
       toast('请输入文件名', 'error');
       $('newFileName').focus();
       return;
@@ -2270,19 +2946,22 @@
       chooseNewFileDir();
       return;
     }
+    const name = normalizeDocName(rawName);
     const dir = newFileDir;
     $('newFileModal').classList.remove('open');
     try {
       const created = await api.createFile(dir, name);
+      if (!created || !created.path) throw new Error('未获得新文件路径，请重试');
       if (pendingTemplate) {
         await api.writeFile(created.path, pendingTemplate.content || '');
       }
       pendingTemplate = null;
       await refreshTree();
       await openFile(created.path);
-      toast(`已新建：${created.name}`, 'success');
+      toast(`已新建：${created.name || basename(created.path)}`, 'success');
       log(`已新建：${created.path}`, 'success');
     } catch (err) {
+      pendingTemplate = null;
       toast(`新建失败：${err.message}`, 'error');
       log(`新建失败：${err.message}`, 'error');
     }
@@ -2469,7 +3148,8 @@
       updateStatus();
       renderPreview();
       renderTabs();
-      refreshTree();
+      await refreshTree();
+      persistSession();
       if (!options.silent) toast('已妥帖保存 ✅', 'success');
       log(`已保存：${basename(savingPath)}`, 'success');
       if (!options.skipAuto && shouldAutoPublish()) {
@@ -2499,7 +3179,7 @@
       updateStatus();
       renderPreview();
       renderTabs();
-      refreshTree();
+      await refreshTree();
       toast('另存为完成，新文件已就位 🎉', 'success');
       log(`另存为：${filePath}`, 'success');
       if (!options.skipAuto && shouldAutoPublish()) {
@@ -2560,7 +3240,7 @@
         }
         const result = await api.publishBatch(selected.map(toBatchSelection));
         setPublishStatus('ok', '已发布');
-        toast(`已发布 ${result.count} 个文件，构建已启动 🚀`, 'success');
+        toastWithAction(`已发布 ${result.count} 个文件，构建已启动`, '打开线上 →', openPublishedSite, 'success');
         log(`自动发布成功：${result.count} 个文件（含站点目录同步）。提交：${result.commitUrl || result.commitSha}`, 'success');
       } else {
         const result = await api.publish(state.currentFile, editor.value);
@@ -2595,7 +3275,7 @@
           if (content === tab.content) continue;
           createSnapshot(tab.path, content, 'git pull');
           tab.content = content;
-          tab.history = { stack: [content], index: 0 };
+          tab.history = makeHistory(content);
           markTabSaved(tab, tab.path, content);
           reloaded += 1;
         } catch (_) { /* 单个文件读取失败不阻断拉取 */ }
@@ -2703,10 +3383,12 @@
       updatePublishSelection();
       log(`发布预览：发现 ${publishChanges.length} 个待发布文件。`, 'info');
     } catch (err) {
+      // Tauri invoke 拒绝时可能是 Error 对象或直接字符串，统一用 cleanError 提取，避免显示 undefined
+      const message = cleanError(err);
       $('publishDesc').textContent = '扫描失败';
-      $('publishList').innerHTML = `<div class="history-empty">扫描失败：${escapeHtml(err.message)}</div>`;
-      toast(`扫描变更失败：${err.message}`, 'error');
-      log(`扫描发布变更失败：${err.message}`, 'error');
+      $('publishList').innerHTML = `<div class="history-empty">扫描失败：${escapeHtml(message)}</div>`;
+      toast(`扫描变更失败：${message}`, 'error');
+      log(`扫描发布变更失败：${message}`, 'error');
     }
   }
 
@@ -2741,8 +3423,22 @@
     });
   }
 
+  function applyRevertedFileToEditor(result) {
+    if (!result || !result.filePath || result.content == null) return;
+    const tab = state.tabs.find((t) => t.path && t.path.toLowerCase() === String(result.filePath).toLowerCase());
+    if (tab && tab.id === state.activeTabId && !state.dirty) {
+      editor.value = result.content;
+      state.dirty = false;
+      renderPreview();
+      updateGutter();
+      updateHighlight();
+      updateStatus();
+    }
+  }
+
   // 撤销单个文件的本地改动：恢复成线上版本，覆盖/删除前主进程已存快照
   async function revertPublishChange(index) {
+    if (publishBusy) return;
     const change = publishChanges[index];
     if (!change) return;
     const actionText = change.status === 'added' ? '删除本地新增文件' : '用线上版本覆盖本地文件';
@@ -2751,26 +3447,16 @@
       `确定要撤销以下文件的本地改动吗？\n\n${change.repoPath}\n\n将${actionText}（当前内容会先存入本地版本历史，可随时找回）。\n此文件会从待发布列表移除。`
     );
     if (!ok) return;
+    publishBusy = true;
+    updatePublishSelection();
     const btn = $('publishList').querySelector(`[data-pub-revert="${index}"]`);
     if (btn) { btn.disabled = true; btn.textContent = '撤销中'; }
     try {
       const result = await api.revertPublishChange(change);
-      // 若该文件正在编辑器打开且无未保存改动，刷新为线上内容
-      if (result && result.filePath && result.content != null) {
-        const tab = state.tabs.find((t) => t.path && t.path.toLowerCase() === String(result.filePath).toLowerCase());
-        if (tab && tab.id === state.activeTabId && !state.dirty) {
-          editor.value = result.content;
-          state.dirty = false;
-          renderPreview();
-          updateGutter();
-          updateHighlight();
-          updateStatus();
-        }
-      }
+      applyRevertedFileToEditor(result);
       publishChanges.splice(index, 1);
       renderPublishList();
       $('pubCheckAll').checked = publishChanges.length > 0;
-      updatePublishSelection();
       // 同步目录树标识（移除被撤销项）
       applyPublishChangesToMarks({ changes: publishChanges, prefix: (state.config && state.config.github && state.config.github.pathPrefix) || '' });
       refreshTree();
@@ -2779,16 +3465,78 @@
     } catch (err) {
       toast(`撤销失败：${err.message}`, 'error');
       log(`撤销改动失败：${err.message}`, 'error');
+    } finally {
+      publishBusy = false;
+      updatePublishSelection();
       if (btn) { btn.disabled = false; btn.textContent = '撤销'; }
     }
   }
 
+  // 批量撤销：仅处理当前勾选的变更，逐条走同一套快照/恢复逻辑，最后统一刷新列表。
+  async function batchRevertPublishChanges() {
+    if (publishBusy) return;
+    const selected = Array.from($('publishList').querySelectorAll('.pub-cb:checked'))
+      .map((cb) => ({ index: Number(cb.dataset.pubIndex), change: publishChanges[Number(cb.dataset.pubIndex)] }))
+      .filter((item) => item.change);
+    if (!selected.length) return;
+
+    const preview = selected.slice(0, 8).map((item) => item.change.repoPath).join('\n');
+    const more = selected.length > 8 ? `\n… 另有 ${selected.length - 8} 个` : '';
+    const ok = await askConfirm(
+      '批量撤销改动',
+      `确定要撤销选中的 ${selected.length} 个文件的本地改动吗？\n\n${preview}${more}\n\n每条改动都会先存入本地版本历史，可随时找回。`
+    );
+    if (!ok) return;
+
+    publishBusy = true;
+    updatePublishSelection();
+    const btn = $('btnBatchRevert');
+    const originalText = btn ? btn.textContent : '';
+    const reverted = new Set();
+    const failed = [];
+    try {
+      for (let i = 0; i < selected.length; i += 1) {
+        const { change } = selected[i];
+        if (btn) btn.textContent = `撤销中 ${i + 1}/${selected.length}`;
+        try {
+          const result = await api.revertPublishChange(change);
+          applyRevertedFileToEditor(result);
+          reverted.add(change);
+        } catch (err) {
+          failed.push(`${change.repoPath}：${err.message}`);
+        }
+      }
+      if (reverted.size) {
+        publishChanges = publishChanges.filter((change) => !reverted.has(change));
+        applyPublishChangesToMarks({ changes: publishChanges, prefix: (state.config && state.config.github && state.config.github.pathPrefix) || '' });
+        renderPublishList();
+        refreshTree();
+        $('pubCheckAll').checked = publishChanges.length > 0;
+        toast(`已批量撤销 ${reverted.size} 个文件${failed.length ? `，${failed.length} 个失败` : ''}`, failed.length ? 'info' : 'success');
+        log(`已批量撤销 ${reverted.size} 个改动`, 'success');
+      } else {
+        toast(`批量撤销失败：${failed[0] || '未知错误'}`, 'error');
+      }
+      if (failed.length) log(`批量撤销失败项：${failed.join('；')}`, 'error');
+    } finally {
+      publishBusy = false;
+      if (btn) btn.textContent = originalText;
+      updatePublishSelection();
+    }
+  }
+
   function updatePublishSelection() {
-    const checked = $('publishList').querySelectorAll('.pub-cb:checked').length;
+    const boxes = Array.from($('publishList').querySelectorAll('.pub-cb'));
+    const checked = boxes.filter((cb) => cb.checked).length;
+    const all = boxes.length;
     $('pubSelectedCount').textContent = `已选 ${checked} 个`;
+    const batchBtn = $('btnBatchRevert');
+    if (batchBtn) {
+      batchBtn.disabled = checked === 0 || publishBusy;
+      batchBtn.textContent = publishBusy ? '处理中…' : (checked ? `批量撤销 ${checked} 个` : '批量撤销');
+    }
     $('btnPublishConfirm').disabled = checked === 0 || publishBusy;
     $('btnPublishConfirm').textContent = checked ? `发布选中的 ${checked} 个文件` : '发布选中文件';
-    const all = $('publishList').querySelectorAll('.pub-cb').length;
     $('pubCheckAll').checked = all > 0 && checked === all;
   }
 
@@ -2807,6 +3555,7 @@
     try {
       const change = publishChanges[index];
       const diff = await api.getPublishDiff(change);
+      if (!diff || !Array.isArray(diff.lines)) throw new Error('未获取到差异内容');
       const rows = diff.lines.map((line) => {
         if (line.type === 'gap') return '<div class="pub-diff-gap">⋯ 省略未变更内容 ⋯</div>';
         const sign = line.type === 'add' ? '+' : line.type === 'del' ? '−' : ' ';
@@ -2853,7 +3602,7 @@
       })));
       $('publishModal').classList.remove('open');
       setPublishStatus('ok', '已发布');
-      toast(`已发布 ${result.count} 个文件，GitHub Actions 已触发`, 'success');
+      toastWithAction(`已发布 ${result.count} 个文件，构建已触发`, '打开线上 →', openPublishedSite, 'success');
       log(`批量发布成功：${result.count} 个文件。提交：${result.commitUrl || result.commitSha}`, 'success');
       scheduleScanPublishMarks(400);
     } catch (err) {
@@ -2950,7 +3699,7 @@
     editor.focus();
     editor.setSelectionRange(index, index + length);
     const line = editor.value.slice(0, index).split('\n').length;
-    editor.scrollTop = Math.max(0, (line - 4) * parseFloat(getComputedStyle(editor).lineHeight || '28'));
+    editor.scrollTop = Math.max(0, (line - 4) * parseFloat(getComputedStyle($('editor')).lineHeight || '28'));
     gutter.scrollTop = editor.scrollTop;
     highlightLayer.scrollTop = editor.scrollTop;
     updateCursor();
@@ -3153,6 +3902,46 @@
     }
   }
 
+  // 拖入图片：与粘贴共用 Rust 侧 saveImageData，落盘后一次性插入所有引用。
+  function isDroppedImage(file) {
+    return /^image\//i.test(file.type || '') ||
+      /\.(png|jpe?g|gif|webp|bmp|avif|ico|svg)$/i.test(file.name || '');
+  }
+
+  function dragHasFiles(dataTransfer) {
+    if (!dataTransfer) return false;
+    return Array.from(dataTransfer.items || []).some((item) => item.kind === 'file') ||
+      Array.from(dataTransfer.files || []).length > 0;
+  }
+
+  async function dropImagesAtCursor(files, range) {
+    const images = [];
+    for (const file of files) {
+      try {
+        const dataUrl = await readClipboardImageFile(file);
+        if (!/^data:image\//i.test(dataUrl)) continue;
+        const image = await api.pasteImageFile({ name: file.name || 'dropped-image', dataUrl });
+        if (image) images.push(image);
+      } catch (err) {
+        console.warn('[drop image] 跳过无法读取的图片：', err);
+      }
+    }
+    if (!images.length) return false;
+    const snippet = images
+      .map((image) => `![${basename(image.path)}](${imageMarkdownPath(image.path)})`)
+      .join('\n\n');
+    const start = range ? range.start : editor.selectionStart;
+    const end = range ? range.end : editor.selectionEnd;
+    editor.setRangeText(snippet, start, end, 'end');
+    editor.focus();
+    markDirty();
+    schedulePreview();
+    toast(images.length === 1
+      ? `已插入图片：${basename(images[0].path)}`
+      : `已插入 ${images.length} 张图片`, 'success');
+    return true;
+  }
+
   function wrapSelection(before, after, placeholder) {
     const start = editor.selectionStart;
     const end = editor.selectionEnd;
@@ -3224,30 +4013,31 @@
   }
 
   function closeFloatingMenus(except) {
+    // 点击子菜单里的控件时，保留它所在的父级容器，避免「更多工具」被连带关掉
+    const keepOpen = (el) => Boolean(except && el && (el === except || el.contains(except)));
     document.querySelectorAll('.menu-group').forEach((group) => {
-      if (group !== except) group.classList.remove('open');
+      if (!keepOpen(group)) group.classList.remove('open');
     });
     document.querySelectorAll('.custom-select').forEach((select) => {
-      if (select !== except) select.classList.remove('open');
+      if (!keepOpen(select)) select.classList.remove('open');
     });
     const picker = $('tablePicker');
-    if (picker && picker !== except) picker.classList.remove('open');
+    if (picker && !keepOpen(picker)) picker.classList.remove('open');
     ['colorPicker', 'highlightPicker', 'alignPicker'].forEach((id) => {
       const el = $(id);
-      if (el && el !== except) el.classList.remove('open');
+      if (el && !keepOpen(el)) el.classList.remove('open');
     });
     const recentSubmenu = $('recentSubmenu');
-    if (recentSubmenu && recentSubmenu !== except) recentSubmenu.classList.remove('open');
+    if (recentSubmenu && !keepOpen(recentSubmenu)) recentSubmenu.classList.remove('open');
     document.querySelectorAll('.dropdown.submenu-open').forEach((dropdown) => {
-      if (!except || !dropdown.contains(except)) dropdown.classList.remove('submenu-open');
+      if (!keepOpen(dropdown)) dropdown.classList.remove('submenu-open');
     });
     const statusMoodWrap = $('statusMoodWrap');
-    if (statusMoodWrap && statusMoodWrap !== except) statusMoodWrap.classList.remove('open');
+    if (statusMoodWrap && !keepOpen(statusMoodWrap)) statusMoodWrap.classList.remove('open');
     const appMenu = $('appMenu');
-    const exceptInsideAppMenu = except && appMenu && appMenu.contains(except);
-    if (appMenu && appMenu !== except && !exceptInsideAppMenu) appMenu.classList.remove('open');
+    if (appMenu && !keepOpen(appMenu)) appMenu.classList.remove('open');
     const toolOverflow = $('toolbarOverflow');
-    if (toolOverflow && toolOverflow !== except) toolOverflow.classList.remove('open');
+    if (toolOverflow && !keepOpen(toolOverflow)) toolOverflow.classList.remove('open');
   }
 
   // 工具栏溢出收纳：窗口变窄时把放不下的工具依次移进「更多」菜单，变宽自动还原。
@@ -3272,19 +4062,25 @@
     root.classList.remove('has-overflow', 'open');
     while (menu.firstChild) menu.removeChild(menu.firstChild);
 
-    // 2) 预留「更多」按钮宽度后，判断是否溢出
-    root.classList.add('has-overflow');
+    // 2) 低频项（复制/分割线/格式刷/清除格式）无论窗口宽窄都常驻「更多工具」
+    const lowfreq = toolbarSlots.filter((slot) => slot.el.classList.contains('tool-lowfreq'))
+      .sort((a, b) => a.home === b.home ? a.originalIndex - b.originalIndex : 0);
+    lowfreq.forEach((slot) => menu.appendChild(slot.el));
+    if (lowfreq.length) root.classList.add('has-overflow');
+
+    // 3) 预留「更多」按钮宽度后，判断是否溢出
     const excess = () => bar.scrollWidth - bar.clientWidth;
-    if (excess() <= 1) {
+    if (excess() <= 1 && !lowfreq.length) {
       root.classList.remove('has-overflow');
       toolbarReflowing = false;
       return;
     }
 
-    // 3) 从右往左收纳（视图/主题/设置等 tail 按钮最后收），直到不再溢出
+    // 4) 剩余工具若仍放不下，继续从右往左收纳（tail 视图/主题/设置最后收）
     for (const slot of toolbarSlots) {
       if (excess() <= 1) break;
       if (slot.el.parentNode !== slot.home) continue;
+      if (slot.el.classList.contains('tool-lowfreq')) continue;
       // 隐藏分组里的槽位不参与收纳
       if (slot.el.offsetParent === null) continue;
       menu.appendChild(slot.el);
@@ -3306,6 +4102,8 @@
     toolbarSlots = [];
     containers.forEach((container) => {
       Array.from(container.children).forEach((child, index) => {
+        // 「更多工具」按钮固定在缩进右侧，不参与自身收纳
+        if (child === root) return;
         // 固定按钮（如发布直达）永不收进「更多工具」
         if (child.classList && child.classList.contains('tool-pinned')) return;
         toolbarSlots.push({ el: child, home: container, originalIndex: index });
@@ -3319,19 +4117,78 @@
       return b.originalIndex - a.originalIndex;
     });
 
+    let floatingMenu = null;
+    const closeFloatingMenu = () => {
+      if (!floatingMenu) return;
+      floatingMenu.remove();
+      floatingMenu = null;
+    };
+
     moreBtn.addEventListener('click', (event) => {
       event.stopPropagation();
+      closeFloatingMenu();
       const wasOpen = root.classList.contains('open');
       closeFloatingMenus(root);
       root.classList.toggle('open', !wasOpen);
     });
-    // 点击普通工具按钮后自动收起菜单；复合控件的下拉保持打开
+
+    // 「更多工具」里的复合控件：收起面板，把菜单作为独立浮层显示在触发器下方
+    menu.addEventListener('click', (event) => {
+      const trigger = event.target.closest('.custom-select-trigger');
+      if (!trigger) return;
+      const select = trigger.closest('.custom-select');
+      if (!select || !menu.contains(select)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (floatingMenu && floatingMenu.dataset.for === select.id) {
+        closeFloatingMenu();
+        return;
+      }
+      closeFloatingMenu();
+      closeFloatingMenus();
+      root.classList.remove('open');
+      const source = select.querySelector('.custom-select-menu');
+      if (!source) return;
+      const clone = source.cloneNode(true);
+      clone.classList.add('toolbar-floating-menu');
+      clone.dataset.for = select.id;
+      document.body.appendChild(clone);
+      const rect = trigger.getBoundingClientRect();
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - clone.offsetWidth - 8));
+      let top = rect.bottom + 7;
+      if (top + clone.offsetHeight > window.innerHeight - 8) {
+        top = Math.max(8, rect.top - clone.offsetHeight - 7);
+      }
+      clone.style.left = `${left}px`;
+      clone.style.top = `${top}px`;
+      floatingMenu = clone;
+      const originalButtons = Array.from(source.querySelectorAll('button'));
+      clone.querySelectorAll('button').forEach((button, index) => {
+        button.addEventListener('click', (buttonEvent) => {
+          buttonEvent.stopPropagation();
+          const original = originalButtons[index];
+          if (original) original.click();
+          closeFloatingMenu();
+        });
+      });
+    }, true);
+
+    // 点击普通工具按钮后自动收起菜单；复合控件由上面的独立浮层接管
     menu.addEventListener('click', (event) => {
       const btn = event.target.closest('.tool-btn');
       if (btn && !btn.classList.contains('custom-select-trigger') && !btn.classList.contains('color-trigger')) {
+        closeFloatingMenu();
         setTimeout(() => root.classList.remove('open'), 0);
       }
     });
+
+    document.addEventListener('click', (event) => {
+      if (floatingMenu && !floatingMenu.contains(event.target)) closeFloatingMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeFloatingMenu();
+    });
+    window.addEventListener('resize', closeFloatingMenu);
 
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => reflowToolbarOverflow()).observe(bar);
@@ -3928,6 +4785,21 @@
     }
     $('autoSaveEnabled').checked = Boolean(ed.autoSave);
     $('autoSaveDelay').value = Number(ed.autoSaveDelay) || 30;
+    // 仅预览正文宽度：预置下拉 + 自定义数值联动
+    const savedWidth = Number(ed.previewWidth);
+    const width = Number.isFinite(savedWidth) && savedWidth >= 0 ? savedWidth : 760;
+    const PRESET = [640, 760, 900, 1000, 1200, 0];
+    const presetSel = $('previewWidthPreset');
+    const customInput = $('previewWidthCustom');
+    if (presetSel && customInput) {
+      customInput.value = '';
+      if (PRESET.includes(width)) {
+        presetSel.value = String(width);
+      } else {
+        presetSel.value = 'custom';
+        customInput.value = String(width);
+      }
+    }
     // 老配置只有 enabled 字段：迁移到 autoPublish，避免升级后行为突变
     $('ghAutoPublish').checked = gh.autoPublish !== undefined ? Boolean(gh.autoPublish) : Boolean(gh.enabled);
     $('ghConvertSyntax').checked = gh.convertSyntax !== false;
@@ -3939,6 +4811,7 @@
     $('ghWorkflow').value = gh.workflow || 'deploy.yml';
     $('ghWorkflowRef').value = gh.workflowRef || '';
     $('ghMessage').value = gh.commitTemplate || 'docs: update {file}';
+    if ($('ghSiteUrl')) $('ghSiteUrl').value = gh.siteUrl || '';
     const upd = state.config && state.config.update ? state.config.update : {};
     if ($('updateRepo')) $('updateRepo').value = upd.repo || '';
     if ($('updateEnabled')) $('updateEnabled').checked = upd.enabled !== false;
@@ -3959,7 +4832,8 @@
       token: $('ghToken').value.trim(),
       workflow: $('ghWorkflow').value.trim(),
       workflowRef: $('ghWorkflowRef').value.trim(),
-      commitTemplate: $('ghMessage').value.trim() || 'docs: update {file}'
+      commitTemplate: $('ghMessage').value.trim() || 'docs: update {file}',
+      siteUrl: $('ghSiteUrl') ? $('ghSiteUrl').value.trim() : ''
     };
   }
 
@@ -3984,6 +4858,7 @@
     if (result) { result.hidden = true; result.innerHTML = ''; }
     try {
       const res = await api.checkGithubAccess(gh);
+      if (!res || !Array.isArray(res.checks)) throw new Error('未获取到检测结果');
       if (result) {
         result.innerHTML = (res.checks || []).map((c) => (
           `<div class="gh-check-line ${c.ok ? 'ok' : 'fail'}"><span class="gh-check-mark">${c.ok ? '✓' : '✕'}</span>`
@@ -4004,10 +4879,24 @@
   }
 
   async function saveSettings() {
+    // 仅预览宽度：自定义输入值优先，否则取预置档位；自定义值限制在 400~1600
+    const presetSel = $('previewWidthPreset');
+    const customInput = $('previewWidthCustom');
+    let previewWidth = 760;
+    if (customInput && customInput.value.trim() !== '') {
+      const n = Number(customInput.value);
+      previewWidth = Number.isFinite(n) ? Math.max(400, Math.min(1600, Math.round(n))) : 760;
+    } else if (presetSel && presetSel.value !== 'custom') {
+      previewWidth = Number(presetSel.value);
+    } else {
+      // 选了自定义但没填值：沿用当前已保存值
+      previewWidth = Number(state.previewWidth) || 760;
+    }
     const editorSettings = {
       ...((state.config && state.config.editor) || {}),
       autoSave: $('autoSaveEnabled').checked,
-      autoSaveDelay: Math.max(5, Math.min(600, Number($('autoSaveDelay').value) || 30))
+      autoSaveDelay: Math.max(5, Math.min(600, Number($('autoSaveDelay').value) || 30)),
+      previewWidth
     };
     const githubSettings = readGithubForm();
     try {
@@ -4019,6 +4908,9 @@
       state.config = await api.saveConfig({ ...state.config, editor: editorSettings, update: updateSettings });
       await api.saveGithubConfig(githubSettings);
       if (state.config) state.config.github = { ...githubSettings, autoPublish: githubSettings.autoPublish };
+      state.previewWidth = previewWidth;
+      applyPreviewWidth();
+      syncPreviewWidthUI();
       restartAutoSaveTimer();
       $('settingsModal').classList.remove('open');
       toast(state.workspace ? '设置已保存（发布配置仅对当前工作区生效）' : '设置已保存', 'success');
@@ -4166,7 +5058,6 @@
     if (action === 'tools:commandPalette') return openCommandPalette();
     if (action === 'tools:writingStats') return openWritingStats();
     if (action === 'publish:check') return openPublishReport();
-    if (action === 'view:graph') return openGraph();
     if (action === 'file:newFromTemplate') return openTemplatePicker();
     if (action === 'app:checkUpdate') return checkForUpdate();
     switch (action) {
@@ -4194,6 +5085,16 @@
       case 'format:indentOut': return indentLines(-1);
       case 'format:painter': return toggleFormatPainter();
       case 'format:clear': return clearFormat();
+      case 'format:bold': return applyFormat('bold');
+      case 'format:italic': return applyFormat('italic');
+      case 'format:underline': return applyFormat('underline');
+      case 'format:strike': return applyFormat('strike');
+      case 'format:highlight': return applyFormat('highlight');
+      case 'format:code': return applyFormat('code');
+      case 'format:link': return applyFormat('link');
+      case 'format:quote': return applyFormat('quote');
+      case 'format:ol': return applyFormat('ol');
+      case 'format:ul': return applyFormat('ul');
       case 'format:superscript': return applyFormat('superscript');
       case 'format:subscript': return applyFormat('subscript');
       case 'format:inlineMath': return applyFormat('inlineMath');
@@ -4285,6 +5186,43 @@
     preview.addEventListener('scroll', () => {
       if (scrollOutlineTimer) clearTimeout(scrollOutlineTimer);
       scrollOutlineTimer = setTimeout(syncPreviewOutlineScroll, 60);
+    }, { passive: true });
+
+    // 全局滚动条显形：仅正在滚动的区域显示滑块，停手 700ms 后淡出。
+    // scroll 事件不冒泡，用 capture 阶段在 document 上统一捕获所有滚动容器。
+    document.addEventListener('scroll', (event) => {
+      const el = event.target;
+      if (!el || el.nodeType !== 1) return;
+      el.classList.add('scroll-active');
+      if (scrollActiveTimer) clearTimeout(scrollActiveTimer);
+      scrollActiveTimer = setTimeout(() => {
+        document.querySelectorAll('.scroll-active').forEach((node) => node.classList.remove('scroll-active'));
+        scrollActiveTimer = null;
+      }, 700);
+    }, { capture: true, passive: true });
+
+    // 鼠标靠近滚动区右缘时让滑块清晰显形，方便点击/拖动；离开即恢复极淡。
+    const SCROLL_EDGE = 16; // 右缘感应宽度（px）
+    document.addEventListener('mousemove', (event) => {
+      if (edgeHoverRaf) return;
+      edgeHoverRaf = requestAnimationFrame(() => {
+        edgeHoverRaf = null;
+        document.querySelectorAll('.scroll-edge-hover').forEach((node) => node.classList.remove('scroll-edge-hover'));
+        const stack = document.elementsFromPoint(event.clientX, event.clientY);
+        for (const el of stack) {
+          if (!el.scrollHeight || el.scrollHeight <= el.clientHeight + 1) continue;
+          const cs = getComputedStyle(el);
+          const scrollableY = /(auto|scroll)/.test(cs.overflowY);
+          const scrollableX = /(auto|scroll)/.test(cs.overflowX);
+          if (!scrollableY && !scrollableX) continue;
+          const r = el.getBoundingClientRect();
+          const nearRight = event.clientX >= r.right - SCROLL_EDGE && event.clientX <= r.right + 1;
+          const nearBottom = event.clientY >= r.bottom - SCROLL_EDGE && event.clientY <= r.bottom + 1;
+          if (nearRight && event.clientY >= r.top && event.clientY <= r.bottom) el.classList.add('scroll-edge-hover');
+          else if (nearBottom && event.clientX >= r.left && event.clientX <= r.right) el.classList.add('scroll-edge-hover');
+          break; // 只处理最内层的滚动容器
+        }
+      });
     }, { passive: true });
 
     // 统一菜单按钮：点击展开单层分组弹层，搜索框即时过滤动作
@@ -4414,12 +5352,12 @@
 
     setupCustomSelect('styleSelect', (value) => applyStyle(value));
     setupCustomSelect('sizeSelect', (value) => {
-      state.fontSize = Number(value) || 16;
+      state.fontSize = Number(value) || 15;
       applyFontSize();
       saveFontSize();
     });
     setupCustomSelect('lineHeightSelect', (value) => {
-      state.lineHeight = Number(value) || 1.7;
+      state.lineHeight = Number(value) || 2;
       applyLineHeight();
       saveLineHeight();
     });
@@ -4473,12 +5411,87 @@
     // 工具栏溢出收纳需在全部按钮事件绑定完成后初始化
     initToolbarOverflow();
 
-    $('btnCycleView').addEventListener('click', () => cycleViewMode());
     $('btnFocusMode').addEventListener('click', () => setFocusMode());
     $('btnFocusExit').addEventListener('click', () => setFocusMode(false));
+    const cycleBtn = $('btnCycleView');
+    if (cycleBtn) cycleBtn.addEventListener('click', () => cycleViewMode());
     document.querySelectorAll('#focusBar [data-focus-view]').forEach((button) => {
       button.addEventListener('click', () => setViewMode(button.dataset.focusView));
     });
+    // 所见即所得编辑层：分块聚焦时显示源码，失焦回渲染，源码始终回写 textarea
+    liveEditor.addEventListener('focusin', (event) => {
+      const block = event.target.closest ? event.target.closest('.live-block') : null;
+      if (block && block !== activeLiveBlock) beginLiveEdit(block, getLiveCaretOffset(block));
+    });
+    liveEditor.addEventListener('focusout', (event) => {
+      const block = event.target.closest ? event.target.closest('.live-block') : null;
+      if (block) finishLiveEdit(block);
+    });
+    liveEditor.addEventListener('input', () => { pushLiveSource(); });
+    liveEditor.addEventListener('paste', (event) => {
+      event.preventDefault();
+      const text = (event.clipboardData || window.clipboardData).getData('text/plain');
+      document.execCommand('insertText', false, text);
+    });
+    liveEditor.addEventListener('keydown', (event) => {
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod) {
+        const key = event.key.toLowerCase();
+        if (key === 'z' && !event.shiftKey) {
+          event.preventDefault(); undo(); refreshLiveFromSource(true); return;
+        }
+        if (key === 'y' || (key === 'z' && event.shiftKey)) {
+          event.preventDefault(); redo(); refreshLiveFromSource(true); return;
+        }
+        if (key === 'f' || key === 'h') {
+          event.preventDefault();
+          openFindDialog();
+          if (key === 'h') setTimeout(() => $('replaceInput').focus(), 80);
+          return;
+        }
+      }
+      const block = activeLiveBlock || (event.target.closest ? event.target.closest('.live-block') : null);
+      if (!block) return;
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        const md = block.dataset.md || '';
+        const offset = getLiveCaretOffset(block);
+        const left = md.slice(0, offset);
+        const right = md.slice(offset);
+        block.textContent = left;
+        finishLiveEdit(block);
+        const listish = (line) => /^\s*([-*+]|\d+[.)]|>\s?)/.test(line);
+        const newBlock = makeLiveBlock(right, false);
+        if (!listish(left) && !listish(right)) {
+          const blank = makeLiveBlock('', true);
+          block.after(blank);
+          blank.after(newBlock);
+        } else {
+          block.after(newBlock);
+        }
+        beginLiveEdit(newBlock, 0);
+        pushLiveSource();
+        return;
+      }
+      if (event.key === 'Backspace' && getLiveCaretOffset(block) === 0 && !(block.dataset.md || '')) {
+        const prev = block.previousElementSibling;
+        if (prev) {
+          event.preventDefault();
+          const offset = (prev.dataset.md || '').length;
+          block.remove();
+          beginLiveEdit(prev, offset);
+          pushLiveSource();
+        }
+        return;
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        document.execCommand('insertText', false, '  ');
+      }
+    });
+    liveEditor.addEventListener('keyup', () => { syncTextareaSelectionFromLive(); updateCursor(); });
+    liveEditor.addEventListener('click', () => { syncTextareaSelectionFromLive(); updateCursor(); });
+
     editor.addEventListener('input', markDirty);
     editor.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && state.formatPainter) {
@@ -4505,17 +5518,72 @@
         } else if (key === 'f') {
           event.preventDefault();
           openFindDialog();
-        } else if (key === 'h') {
+        } else if (key === 'h' && !event.shiftKey) {
           event.preventDefault();
           openFindDialog();
           setTimeout(() => $('replaceInput').focus(), 80);
+        } else if (!event.shiftKey && key === 'b') {
+          event.preventDefault(); applyFormat('bold');
+        } else if (!event.shiftKey && key === 'i') {
+          event.preventDefault(); applyFormat('italic');
+        } else if (!event.shiftKey && key === 'u') {
+          event.preventDefault(); applyFormat('underline');
+        } else if (!event.shiftKey && key === 'l') {
+          event.preventDefault(); applyFormat('link');
+        } else if (event.shiftKey && key === 'x') {
+          event.preventDefault(); applyFormat('strike');
+        } else if (event.shiftKey && key === 'h') {
+          event.preventDefault(); applyFormat('highlight');
+        } else if (event.shiftKey && key === 'c') {
+          event.preventDefault(); applyFormat('code');
+        } else if (event.shiftKey && key === 'q') {
+          event.preventDefault(); applyFormat('quote');
+        } else if (event.shiftKey && event.code === 'Digit7') {
+          event.preventDefault(); applyFormat('ol');
+        } else if (event.shiftKey && event.code === 'Digit8') {
+          event.preventDefault(); applyFormat('ul');
         }
         return;
       }
       if (event.key === 'Enter' && !event.shiftKey) {
+        // CM6 桥接模式下，Enter 的列表/引用续行由 CM6 自身的 markdown keymap 处理。
+        // 这里的 handleListEnter 会与 CM6 冲突：CM6 续好 "- " 后，本处理器会把新行
+        // 当成「空列表项」删除标记，导致列表无法续号。故 CM6 模式下直接跳过。
+        if (editor.__cmView) return;
         if (handleListEnter()) event.preventDefault();
       }
     });
+    // 图片拖入：落在编辑区任意位置都插入引用，并给出虚线框提示。
+    const dropZone = document.querySelector('.editor-wrap') || document.getElementById('editorPane');
+    if (dropZone) {
+      const clearDrag = () => dropZone.classList.remove('image-drag-over');
+      dropZone.addEventListener('dragenter', (event) => {
+        if (!dragHasFiles(event.dataTransfer)) return;
+        event.preventDefault();
+        dropZone.classList.add('image-drag-over');
+      });
+      dropZone.addEventListener('dragover', (event) => {
+        if (!dragHasFiles(event.dataTransfer)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        dropZone.classList.add('image-drag-over');
+      });
+      dropZone.addEventListener('dragleave', (event) => {
+        if (!dropZone.contains(event.relatedTarget)) clearDrag();
+      });
+      dropZone.addEventListener('drop', (event) => {
+        const dt = event.dataTransfer;
+        const files = Array.from((dt && dt.files) || []).filter(isDroppedImage);
+        clearDrag();
+        if (!files.length) return;
+        event.preventDefault();
+        event.stopPropagation();
+        dropImagesAtCursor(files, { start: editor.selectionStart, end: editor.selectionEnd }).then((ok) => {
+          if (!ok) toast('图片拖入失败，请确认已选择工作区', 'error');
+        });
+      });
+    }
+
     editor.addEventListener('paste', (event) => {
       const clipboardData = event.clipboardData;
       if (!clipboardData) return;
@@ -4548,6 +5616,7 @@
       gutter.scrollTop = editor.scrollTop;
       highlightLayer.scrollTop = editor.scrollTop;
       highlightLayer.scrollLeft = editor.scrollLeft;
+      updateCurrentLine();
       syncPreviewScroll();
       syncOutlineToCursor();
     });
@@ -4567,6 +5636,30 @@
     editor.addEventListener('select', updateCursor);
 
     preview.addEventListener('click', (event) => {
+      const copyBtn = event.target.closest('button.copy');
+      if (copyBtn) {
+        const codeText = copyBtn.parentElement.querySelector('code')?.innerText || '';
+        const done = () => {
+          copyBtn.classList.add('copied');
+          setTimeout(() => copyBtn.classList.remove('copied'), 1500);
+        };
+        const fallback = () => {
+          const ta = document.createElement('textarea');
+          ta.value = codeText;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); done(); } catch (_err) { /* 剪贴板不可用时静默 */ }
+          ta.remove();
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(codeText).then(done).catch(fallback);
+        } else {
+          fallback();
+        }
+        return;
+      }
       const taskBox = event.target.closest('input[type="checkbox"][data-task]');
       if (taskBox) {
         toggleTaskInSource(taskBox.dataset.task, taskBox.checked);
@@ -4578,11 +5671,26 @@
       if (!tab) return;
       const group = tab.dataset.group;
       const index = tab.dataset.index;
+      const groupLabels = Array.from(preview.querySelectorAll(`.vp-code-tab[data-group="${group}"]`))
+        .map((element) => element.textContent.trim());
+      rememberCodeTabs(groupLabels, tab.textContent.trim());
       preview.querySelectorAll(`.vp-code-tab[data-group="${group}"]`).forEach((element) => {
         element.classList.toggle('active', element.dataset.index === index);
       });
       preview.querySelectorAll(`.vp-code-panel[data-group="${group}"]`).forEach((element) => {
         element.classList.toggle('active', element.dataset.index === index);
+      });
+      // 跨文档同步：其它代码组中同名标签一起切换
+      preview.querySelectorAll('.vp-code-tab').forEach((element) => {
+        if (element.dataset.group === group || element.textContent.trim() !== tab.textContent.trim()) return;
+        const siblingIndex = element.dataset.index;
+        element.closest('.vp-code-group').querySelectorAll('.vp-code-panel').forEach((panel) => {
+          panel.classList.toggle('active', panel.dataset.index === siblingIndex);
+        });
+        const siblingGroup = element.dataset.group;
+        preview.querySelectorAll(`.vp-code-tab[data-group="${siblingGroup}"]`).forEach((t) => {
+          t.classList.toggle('active', t.dataset.index === siblingIndex);
+        });
       });
     });
 
@@ -4601,12 +5709,13 @@
       btn.classList.add('spinning');
       try {
         await refreshTree();
-        if (!publishingMarksScan) await scanPublishMarks();
+        if (!publishingMarksScan) await scanPublishMarks(true);
         toast('目录已刷新', 'success');
       } finally {
         setTimeout(() => btn.classList.remove('spinning'), 600);
       }
     });
+    $('btnFoldAll').addEventListener('click', toggleFoldAll);
     $('btnCollapseSidebar').addEventListener('click', () => toggleSidebar(true));
     document.querySelectorAll('.sidebar-tab').forEach((btn) => {
       btn.addEventListener('click', () => setSideTab(btn.dataset.sideTab));
@@ -4618,6 +5727,7 @@
     // 发布预览弹窗
     $('btnPublishCancel').addEventListener('click', () => $('publishModal').classList.remove('open'));
     $('btnPublishConfirm').addEventListener('click', confirmPublishBatch);
+    $('btnBatchRevert').addEventListener('click', batchRevertPublishChanges);
     $('pubCheckAll').addEventListener('change', (event) => {
       $('publishList').querySelectorAll('.pub-cb').forEach((cb) => { cb.checked = event.target.checked; });
       updatePublishSelection();
@@ -4684,6 +5794,13 @@
     document.addEventListener('keydown', (event) => {
       const mod = event.ctrlKey || event.metaKey;
       const key = String(event.key || '').toLowerCase();
+      // 全局保存快捷键：即使焦点不在编辑器，Cmd/Ctrl+S 也应保存当前文档，
+      // 同时阻止浏览器自带“保存网页”对话框。
+      if (mod && key === 's') {
+        event.preventDefault();
+        saveFile({});
+        return;
+      }
       if (mod && key === 'k' && !event.shiftKey) {
         event.preventDefault();
         openCommandPalette();
@@ -4695,14 +5812,14 @@
         return;
       }
       if (event.key === 'Escape') {
-        ['commandPaletteModal', 'publishReportModal', 'writingStatsModal', 'graphModal', 'templateModal', 'updateModal', 'draftRestoreModal'].forEach((id) => {
+        ['commandPaletteModal', 'publishReportModal', 'writingStatsModal', 'templateModal', 'updateModal', 'draftRestoreModal'].forEach((id) => {
           const modal = $(id);
           if (modal && modal.classList.contains('open')) modal.classList.remove('open');
         });
       }
     });
 
-    $('btnRefreshPreview').addEventListener('click', renderPreview);
+    $('btnRefreshPreview').addEventListener('click', () => renderPreview(true));
     $('btnToggleLog').addEventListener('click', () => toggleLog());
     $('btnClearLog').addEventListener('click', () => { $('logList').innerHTML = ''; });
 
@@ -4770,6 +5887,29 @@
 
     $('btnSettingsCancel').addEventListener('click', () => $('settingsModal').classList.remove('open'));
     $('btnSettingsSave').addEventListener('click', saveSettings);
+    // 仅预览宽度：选预置档位时清空自定义框；填自定义值时下拉切到"自定义"
+    if ($('previewWidthPreset') && $('previewWidthCustom')) {
+      $('previewWidthPreset').addEventListener('change', (event) => {
+        if (event.target.value !== 'custom') $('previewWidthCustom').value = '';
+      });
+      $('previewWidthCustom').addEventListener('input', (event) => {
+        if (event.target.value.trim() !== '') $('previewWidthPreset').value = 'custom';
+      });
+    }
+    // 标题栏快捷宽度下拉：即时切换并保存（自定义档从设置面板填写）
+    setupCustomSelect('previewWidthQuick', (v) => {
+      if (v === 'custom') {
+        // 自定义档：已有自定义值就沿用，否则打开设置面板填写
+        if (state.previewWidth >= 400 && state.previewWidth <= 1600 && !PREVIEW_WIDTH_PRESETS.includes(Number(state.previewWidth))) {
+          syncPreviewWidthUI();
+        } else {
+          openSettings();
+          toast('请在「视图」分组填写自定义宽度', 'info');
+        }
+        return;
+      }
+      setPreviewWidth(Number(v));
+    });
     if ($('btnCheckGithub')) $('btnCheckGithub').addEventListener('click', checkGithubConnection);
     $('settingsModal').addEventListener('click', (event) => {
       if (event.target === $('settingsModal')) $('settingsModal').classList.remove('open');
@@ -4831,30 +5971,36 @@
   function parseFrontmatter(source) {
     const text = String(source || '').replace(/\r\n?/g, '\n');
     const lines = text.split('\n');
-    if (!lines.length || lines[0].trim() !== '---') return { fields: {}, body: text, found: false };
+    if (!lines.length || lines[0].trim() !== '---') {
+      return { fields: {}, extraRaw: '', body: text, found: false };
+    }
     for (let i = 1; i < lines.length; i += 1) {
       if (lines[i].trim() !== '---') continue;
+      const rawLines = lines.slice(1, i);
       const fields = {};
-      lines.slice(1, i).forEach((line) => {
+      const extra = [];
+      const known = new Set(['title', 'description', 'order']);
+      rawLines.forEach((line) => {
         const match = line.match(/^([A-Za-z_][\w-]*)\s*:\s*(.*)$/);
-        if (match) fields[match[1]] = match[2].trim().replace(/^(['"])(.*)\1$/, '$2');
+        if (match && known.has(match[1])) {
+          fields[match[1]] = match[2].trim().replace(/^(['"])(.*)\1$/, '$2');
+        } else {
+          // 未知字段、注释、嵌套 YAML/数组全部原样保留，不解析成 key: value。
+          extra.push(line);
+        }
       });
-      return { fields, body: lines.slice(i + 1).join('\n'), found: true };
+      return { fields, rawLines, extraRaw: extra.join('\n'), body: lines.slice(i + 1).join('\n'), found: true };
     }
-    return { fields: {}, body: text, found: false };
+    return { fields: {}, extraRaw: '', body: text, found: false };
   }
 
-  function openFrontmatterDialog() {
+  openFrontmatterDialog = function () {
     const parsed = parseFrontmatter(editor.value);
     const fields = parsed.fields;
     $('fmTitle').value = fields.title || '';
     $('fmDescription').value = fields.description || '';
     $('fmOrder').value = fields.order || '';
-    const known = new Set(['title', 'description', 'order']);
-    $('fmExtra').value = Object.keys(fields)
-      .filter((key) => !known.has(key))
-      .map((key) => `${key}: ${fields[key]}`)
-      .join('\n');
+    $('fmExtra').value = parsed.extraRaw || '';
     $('btnFrontmatterRemove').style.visibility = parsed.found ? 'visible' : 'hidden';
     const modal = $('frontmatterModal');
     modal.classList.add('open');
@@ -4874,7 +6020,8 @@
       if (title) lines.push(`title: ${title}`);
       if (description) lines.push(`description: ${description}`);
       if (order) lines.push(`order: ${order}`);
-      $('fmExtra').value.split('\n').map((line) => line.trim()).filter(Boolean).forEach((line) => lines.push(line));
+      // 额外字段按原始文本写回，保留缩进、注释与嵌套结构。
+      $('fmExtra').value.replace(/\r\n?/g, '\n').split('\n').forEach((line) => lines.push(line));
       lines.push('---');
       return lines.join('\n') + '\n' + parsed.body.replace(/^\n/, '');
     };
@@ -5027,7 +6174,10 @@
         historyLocked = true;
         editor.value = '';
         history.stack = [''];
+        history.sels = [{ start: 0, end: 0 }];
         history.index = 0;
+        history.lastTime = 0;
+        history.lastWasTyping = false;
         historyLocked = false;
         updateStatus();
         updateGutter();
@@ -5204,10 +6354,10 @@
       { title: '发布前体检', group: '工具', icon: '#i-help', run: () => openPublishReport() },
       { title: '链接体检', group: '工具', icon: '#i-link', run: () => openLinksCheck() },
       { title: '写作统计', group: '工具', icon: '#i-log', run: () => openWritingStats() },
-      { title: '文档关系图谱', group: '工具', icon: '#i-link', run: () => openGraph() },
       { title: '本地版本历史', group: '工具', icon: '#i-refresh', run: () => openHistory() },
       { title: '语法演练场', group: '工具', icon: '#i-edit', run: () => openPlayground() },
       { title: '预览变更并发布', group: '发布', icon: '#i-publish', run: () => openPublishDialog() },
+      { title: '打开线上站点', group: '发布', icon: '#i-publish', run: () => openPublishedSite() },
       { title: 'GitHub 发布设置', group: '发布', icon: '#i-settings', run: () => openSettings() },
       { title: '从仓库拉取', group: '发布', icon: '#i-refresh', run: () => pullFromRepository() },
       { title: '检查更新', group: '帮助', icon: '#i-refresh', run: () => checkForUpdate() }
@@ -5405,205 +6555,6 @@
     modal.onclick = (event) => { if (event.target === modal) modal.classList.remove('open'); };
   }
 
-  // ---------- 文档关系图谱 ----------
-  async function openGraph() {
-    if (!state.workspace) { toast('请先选择工作区', 'error'); return; }
-    const modal = $('graphModal');
-    modal.classList.add('open');
-    $('graphDesc').textContent = '正在扫描工作区文档内链…';
-    $('graphFilter').value = '';
-    $('graphStage').innerHTML = '';
-    $('graphSide').innerHTML = '';
-    try {
-      const data = await api.buildGraph();
-      renderGraph(data);
-    } catch (err) {
-      $('graphDesc').textContent = `扫描失败：${err.message}`;
-    }
-    $('btnGraphClose').onclick = () => modal.classList.remove('open');
-    modal.onclick = (event) => { if (event.target === modal) modal.classList.remove('open'); };
-  }
-
-  function renderGraph(data) {
-    const stage = $('graphStage');
-    const side = $('graphSide');
-    const filter = $('graphFilter');
-    const allNodes = data.nodes || [];
-    const allLinks = data.links || [];
-    if (!allNodes.length) {
-      stage.innerHTML = '<div class="stats-empty">当前工作区没有可展示的 Markdown 文档</div>';
-      side.innerHTML = '';
-      return;
-    }
-    $('graphDesc').textContent = `${data.stats.documents} 个文档 · ${data.stats.links} 条内链 · ${data.stats.isolated} 个孤立文档`;
-
-    const ns = 'http://www.w3.org/2000/svg';
-    const CELL = 150;
-    const PAD = 120;
-
-    function draw(keyword) {
-      const needle = String(keyword || '').trim().toLowerCase();
-      const nodes = needle
-        ? allNodes.filter((node) => node.name.toLowerCase().includes(needle) || node.id.toLowerCase().includes(needle))
-        : allNodes.slice();
-      const keep = new Set(nodes.map((node) => node.id));
-      const links = allLinks.filter((link) => keep.has(link.source) && keep.has(link.target));
-
-      stage.innerHTML = '';
-      side.innerHTML = '';
-      if (!nodes.length) {
-        stage.innerHTML = '<div class="stats-empty">没有匹配的文档</div>';
-        return;
-      }
-
-      const cols = Math.max(1, Math.ceil(Math.sqrt(nodes.length * 1.25)));
-      const rows = Math.ceil(nodes.length / cols);
-      const worldW = cols * CELL + PAD * 2;
-      const worldH = rows * CELL + PAD * 2;
-      const positions = new Map();
-      nodes.forEach((node, index) => {
-        positions.set(node.id, {
-          x: PAD + (index % cols) * CELL + CELL / 2,
-          y: PAD + Math.floor(index / cols) * CELL + CELL / 2
-        });
-      });
-
-      const svg = document.createElementNS(ns, 'svg');
-      svg.setAttribute('viewBox', '0 0 100 100');
-      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-      const root = document.createElementNS(ns, 'g');
-      svg.appendChild(root);
-      stage.appendChild(svg);
-
-      for (const link of links) {
-        const a = positions.get(link.source);
-        const b = positions.get(link.target);
-        if (!a || !b) continue;
-        const line = document.createElementNS(ns, 'line');
-        line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
-        line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
-        line.setAttribute('class', 'graph-edge');
-        root.appendChild(line);
-      }
-
-      const nodeEls = [];
-      for (const node of nodes) {
-        const pos = positions.get(node.id);
-        const group = document.createElementNS(ns, 'g');
-        group.setAttribute('class', `graph-node${node.isolated ? ' isolated' : ''}${node.inDegree >= 3 ? ' hub' : ''}`);
-        const circle = document.createElementNS(ns, 'circle');
-        circle.setAttribute('r', String(Math.min(12, 5 + node.inDegree * 0.9)));
-        group.appendChild(circle);
-        const label = document.createElementNS(ns, 'text');
-        label.setAttribute('text-anchor', 'middle');
-        label.setAttribute('y', '24');
-        label.textContent = node.name.length > 16 ? `${node.name.slice(0, 15)}…` : node.name;
-        group.appendChild(label);
-        const title = document.createElementNS(ns, 'title');
-        title.textContent = `${node.name}\n${node.id}${node.inDegree || node.outDegree ? `\n入链 ${node.inDegree} · 出链 ${node.outDegree}` : ''}`;
-        group.appendChild(title);
-        let dragged = false;
-        group.addEventListener('click', () => {
-          if (dragged) return;
-          $('graphModal').classList.remove('open');
-          openFile(node.filePath || node.id).catch((err) => toast(`打开失败：${err.message}`, 'error'));
-        });
-        group.addEventListener('pointerdown', () => { dragged = false; });
-        group.addEventListener('pointermove', (event) => {
-          if (event.buttons === 1 && view.moved) dragged = true;
-        });
-        root.appendChild(group);
-        nodeEls.push({ group, x: pos.x, y: pos.y });
-      }
-
-      const view = { k: 1, tx: 0, ty: 0, moved: false };
-      function applyView() {
-        root.setAttribute('transform', `translate(${view.tx},${view.ty}) scale(${view.k})`);
-        nodeEls.forEach((item) => item.group.setAttribute('transform', `translate(${item.x},${item.y}) scale(${1 / view.k})`));
-        stage.classList.toggle('graph-labels-hidden', view.k < 0.55);
-      }
-      function fit() {
-        const box = stage.getBoundingClientRect();
-        const vw = Math.max(1, box.width);
-        const vh = Math.max(1, box.height);
-        const k = Math.min(vw / worldW, vh / worldH);
-        view.k = Math.max(0.05, Math.min(2, k));
-        view.tx = (vw - worldW * view.k) / 2;
-        view.ty = (vh - worldH * view.k) / 2;
-        applyView();
-      }
-      function zoomAt(factor) {
-        const box = stage.getBoundingClientRect();
-        const cx = Math.max(1, box.width) / 2;
-        const cy = Math.max(1, box.height) / 2;
-        const wx = (cx - view.tx) / view.k;
-        const wy = (cy - view.ty) / view.k;
-        view.k = Math.max(0.05, Math.min(4, view.k * factor));
-        view.tx = cx - wx * view.k;
-        view.ty = cy - wy * view.k;
-        applyView();
-      }
-      $('btnGraphFit').onclick = fit;
-      $('btnGraphZoomIn').onclick = () => zoomAt(1.3);
-      $('btnGraphZoomOut').onclick = () => zoomAt(1 / 1.3);
-      svg.addEventListener('wheel', (event) => {
-        event.preventDefault();
-        const box = stage.getBoundingClientRect();
-        const px = event.clientX - box.left;
-        const py = event.clientY - box.top;
-        const wx = (px - view.tx) / view.k;
-        const wy = (py - view.ty) / view.k;
-        view.k = Math.max(0.05, Math.min(4, view.k * (event.deltaY < 0 ? 1.15 : 1 / 1.15)));
-        view.tx = px - wx * view.k;
-        view.ty = py - wy * view.k;
-        applyView();
-      }, { passive: false });
-      let dragStart = null;
-      svg.addEventListener('pointerdown', (event) => {
-        dragStart = { x: event.clientX, y: event.clientY, tx: view.tx, ty: view.ty };
-        view.moved = false;
-        svg.setPointerCapture(event.pointerId);
-      });
-      svg.addEventListener('pointermove', (event) => {
-        if (!dragStart) return;
-        const dx = event.clientX - dragStart.x;
-        const dy = event.clientY - dragStart.y;
-        if (Math.abs(dx) + Math.abs(dy) > 3) view.moved = true;
-        view.tx = dragStart.tx + dx;
-        view.ty = dragStart.ty + dy;
-        applyView();
-      });
-      svg.addEventListener('pointerup', () => { dragStart = null; });
-      svg.addEventListener('pointercancel', () => { dragStart = null; });
-      fit();
-
-      if (!links.length) {
-        const hint = document.createElement('div');
-        hint.className = 'graph-hint';
-        hint.textContent = '该工作区暂无文档内链。在文档里用 [标题](相对路径.md) 互链后，节点之间就会出现连线。当前按文件名顺序平铺。';
-        stage.appendChild(hint);
-      }
-
-      const hubs = (data.stats.hubs || []).filter((node) => node.inDegree > 0 && keep.has(node.id));
-      const buttons = (list) => list.map((node) => `<button type="button" class="graph-side-item" data-file="${escapeHtml(node.filePath || node.id)}" title="${escapeHtml(node.id)} · 入链 ${node.inDegree}">${escapeHtml(node.name)} · ${node.inDegree} 入链</button>`).join('');
-      side.innerHTML = '<div class="graph-side-title">热门文档</div>'
-        + (hubs.length ? buttons(hubs) : '<div class="graph-side-empty">暂无内链数据</div>')
-        + `<div class="graph-side-title" style="margin-top:14px">${needle ? '匹配文档' : '文档列表'}</div>`
-        + buttons(nodes.slice(0, 30))
-        + (nodes.length > 30 ? `<div class="graph-side-empty">仅显示前 30 个，可在上方继续筛选</div>` : '');
-      side.querySelectorAll('.graph-side-item').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          $('graphModal').classList.remove('open');
-          openFile(btn.dataset.file).catch((err) => toast(`打开失败：${err.message}`, 'error'));
-        });
-      });
-    }
-
-    draw('');
-    filter.oninput = () => draw(filter.value);
-  }
-
-  // ---------- 模板 ----------
   async function openTemplatePicker() {
     const modal = $('templateModal');
     const list = $('templateList');
@@ -5648,6 +6599,7 @@
     $('btnUpdateOpen').hidden = true;
     try {
       const result = await api.checkUpdate();
+      if (!result || typeof result.configured !== 'boolean') throw new Error('更新服务暂不可用');
       if (!result.configured) {
         $('updateDesc').textContent = '尚未配置更新仓库';
         $('updateContent').innerHTML = `<div class="update-version"><span>当前版本</span><strong>${escapeHtml(result.current)}</strong></div>`
@@ -5709,21 +6661,36 @@
       // 公式引擎按需加载，加载完成后重绘当前文档，避免普通文档启动等待 KaTeX。
       if (window.MarkdownRender && window.MarkdownRender.onKatexReady) {
         window.MarkdownRender.onKatexReady(() => {
-          renderPreview();
+          renderPreview(true);
           perf(`katex ready (rendered=${preview.innerHTML.includes('katex')})`);
         });
       }
+      // Shiki 不在首屏初始化：脚本注入与 WASM 解析放到界面可交互后的空闲时段。
+      // 首屏用内置正则高亮，保证最初几秒点击不卡。
+      diagStep('before getConfig');
       state.config = await api.getConfig();
+      // 经典源码+预览模式，不使用所见即所得合一层。
+      state.wysiwyg = false;
       perf('config loaded');
       renderRecentMenu();
       setClassicMenu(!!state.config.editor.classicMenu, false);
-      state.fontSize = Number(state.config.editor.fontSize) || 16;
+      // 一次性迁移：旧出厂默认 16px/1.7 → 15px/2（与预览统一字号、行距更舒展）。
+      // 用户主动改过的值（非 16 或 非 1.7）保持不变。
+      const cfgFont = Number(state.config.editor.fontSize) || 15;
+      const cfgLine = Number(state.config.editor.lineHeight) || 2;
+      state.fontSize = (cfgFont === 16 && cfgLine === 1.7) ? 15 : cfgFont;
+      state.lineHeight = (cfgFont === 16 && cfgLine === 1.7) ? 2 : cfgLine;
       applyFontSize();
-      state.lineHeight = Number(state.config.editor.lineHeight) || 1.7;
       applyLineHeight();
+      // 仅预览正文宽度：缺省 760，0 视为铺满
+      const cfgWidth = Number(state.config.editor.previewWidth);
+      state.previewWidth = Number.isFinite(cfgWidth) && cfgWidth >= 0 ? cfgWidth : 760;
+      applyPreviewWidth();
+      syncPreviewWidthUI();
       state.syntaxHighlight = state.config.editor.syntaxHighlight !== false;
       applySyntaxHighlight();
-      state.theme = state.config.editor.theme === 'dark' ? 'dark' : 'light';
+      const cfgTheme = state.config.editor.theme;
+      state.theme = cfgTheme === 'dark' || cfgTheme === 'sepia' ? cfgTheme : 'light';
       const savedMood = state.config.editor.mood;
       state.mood = ['auto', 'morning', 'day', 'dusk', 'night'].includes(savedMood) ? savedMood : 'auto';
       applyTheme();
@@ -5739,26 +6706,36 @@
       state.previewFr = Number(state.config.editor.previewFr) > 0 ? Number(state.config.editor.previewFr) : 1;
       applyLayout();
 
-      const restored = await api.restoreWorkspace();
+      // 启动期 IPC 互不依赖，并行发起，避免逐个往返叠加成首屏卡顿。
+      diagStep('before workspace/github IPC');
+      const [restored, ghConfig] = await Promise.all([
+        api.restoreWorkspace().catch(() => null),
+        api.getGithubConfig().catch(() => null),
+      ]);
+      perf('workspace/github IPC loaded');
+      if (state.config && ghConfig) state.config.github = ghConfig;
       if (restored) {
         state.workspace = restored;
         runWhenIdle(() => recordRecentWorkspace(restored));
         log(`已恢复上次工作区：${restored}`);
+        diagStep('before refreshTree');
         await refreshTree();
         perf('workspace tree loaded');
       }
-      // 同步当前工作区的 GitHub 配置（不同文件夹可对应不同仓库）
-      try {
-        if (state.config) state.config.github = (await api.getGithubConfig()) || state.config.github;
-      } catch (_) { /* 读取失败时沿用默认配置 */ }
-      perf('github config loaded');
 
-      // 启动后台扫描未发布更改，给目录树打标识（有配置才会真正请求）
-      if (restored) scheduleScanPublishMarks(800);
+      // 后台扫描延后到空闲窗口，避开启动最初几秒的用户点击
+      if (restored) {
+        const scheduleScan = () => scheduleScanPublishMarks(3000);
+        if (window.requestIdleCallback) window.requestIdleCallback(scheduleScan, { timeout: 4000 });
+        else scheduleScan();
+      }
+      // Shiki 主包在界面就绪后空闲加载，首屏不解析 1.5MB WASM
+      runWhenIdle(loadShikiWhenIdle);
 
       // 恢复上次会话：重新打开上次正在编辑的文档
       let restoredCount = 0;
       try {
+        diagStep('before restoreSession');
         restoredCount = await restoreSession();
       } catch (err) {
         log(`恢复会话失败：${err.message}`, 'error');
@@ -5776,6 +6753,13 @@
         editor.value = bootTab.content;
         editor.setSelectionRange(0, 0);
         editor.scrollTop = bootTab.scrollTop || 0;
+        syncWysiwygButton();
+        if (state.wysiwyg) {
+          if (state.viewMode === 'preview') setViewMode('editor', false);
+          buildLiveBlocks(editor.value);
+          const first = liveEditor.querySelector('.live-block');
+          if (first) beginLiveEdit(first, 0);
+        }
         requestAnimationFrame(() => {
           gutter.scrollTop = editor.scrollTop;
           highlightLayer.scrollTop = editor.scrollTop;
@@ -5784,7 +6768,9 @@
       resetHistory(editor.value);
       updateStatus();
       updateGutter();
+      diagStep('before updateHighlight');
       updateHighlight();
+      diagStep('before renderPreview');
       renderPreview();
       perf('preview rendered');
       renderTabs();
@@ -5797,11 +6783,13 @@
 
       // 取走启动时（拖放到图标 / 命令行）待打开的文件，并通知主进程渲染层已就绪
       try {
+        diagStep('before takeOpenFiles');
         const batches = await api.takeOpenFiles();
         for (const batch of batches || []) await openFilesFromShell(batch);
       } catch (err) {
         log(`读取启动文件失败：${err.message}`, 'error');
       }
+      diagStep('bootstrap fully done');
     } catch (err) {
       log(`初始化失败：${err.message}`, 'error');
       toast(`初始化失败：${err.message}`, 'error');

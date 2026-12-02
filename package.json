@@ -16,11 +16,25 @@
     "dev": "electron . --enable-logging",
     "pack": "electron-builder --dir",
     "build:win": "electron-builder --win --x64",
-    "build:portable": "electron-builder --win --x64 --portable"
+    "build:portable": "electron-builder --win portable --x64",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@lezer/highlight": "^1.2.5",
+    "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/cli": "^2.13.0",
     "electron": "^31.0.0",
-    "electron-builder": "^24.13.3"
+    "electron-builder": "^24.13.3",
+    "esbuild": "^0.28.2",
+    "shiki": "^4.6.0"
   },
   "build": {
     "appId": "com.workbuddy.mojian",

@@ -1,8 +1,15 @@
 node_modules/
 dist/
 out/
+src-tauri/target/
 *.log
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+# 调试截图与临时产物，非项目资源
+tools/*.png
+*.png
+!build/*.png
+!src-tauri/icons/*.png
+!src/renderer/icon.png

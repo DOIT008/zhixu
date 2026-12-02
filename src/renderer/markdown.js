@@ -4,7 +4,41 @@
   let codeGroupCounter = 0;
   let taskLineCounter = 0;
   let resourceResolver = null;
+
+  // Shiki token 缓存：长文档每次输入都会全量重渲染，相同代码块重复高亮是主要开销。
+  // key 为 lang + 源码，命中直接复用 token；上限 400 段，超出淘汰最早条目。
+  const SHIKI_CACHE_LIMIT = 400;
+  const shikiCache = new Map();
+  function cachedShikiTokens(code, lang) {
+    if (!window.ShikiBundle || !window.ShikiBundle.isReady || !window.ShikiBundle.isReady()) return null;
+    const key = String(lang || 'text') + '\u0000' + code;
+    if (shikiCache.has(key)) return shikiCache.get(key);
+    const tokens = window.ShikiBundle.tokenize(code, lang);
+    if (tokens) {
+      if (shikiCache.size >= SHIKI_CACHE_LIMIT) shikiCache.delete(shikiCache.keys().next().value);
+      shikiCache.set(key, tokens);
+    }
+    return tokens;
+  }
+  // [[toc]] 收录的标题层级，默认与 VitePress outline [2,3] 一致；可由配置或 frontmatter 覆盖。
+  let tocLevels = [2, 3];
   const taskLineMap = [];
+
+  // 与用户站点 .vitepress/config.mts 的 container labels 对齐：
+  // 站点只中文化了 tip/info/warning/danger/details，其余保持 VitePress 默认英文标签。
+  const CONTAINER_LABELS = {
+    tip: '提示',
+    info: '信息',
+    warning: '注意',
+    danger: '警告',
+    details: '详情',
+    note: 'NOTE',
+    important: 'IMPORTANT',
+    caution: 'CAUTION'
+  };
+
+  // 用户站点 markdown.lineNumbers = true，本地预览默认也显示行号。
+  const DEFAULT_LINE_NUMBERS = true;
 
   // KaTeX 体积较大且只有公式文档才需要：首次遇到公式时再按需加载，
   // 加载完成后通知渲染层重绘，普通文档不再为公式引擎付出解析时间。
@@ -214,7 +248,32 @@
     computer: '💻', iphone: '📱', email: '📧', package: '📦', hammer: '🔨', wrench: '🔧',
     bug: '🐛', warning_sign: '🚧', construction: '🚧', checkered_flag: '🏁',
     green_circle: '🟢', yellow_circle: '🟡', red_circle: '🔴', arrow_right: '➡️',
-    arrow_left: '⬅️', arrow_up: '⬆️', arrow_down: '⬇️', 100: '💯', shipit: '🚢'
+    arrow_left: '⬅️', arrow_up: '⬆️', arrow_down: '⬇️', 100: '💯', shipit: '🚢',
+    thinking_face: '🤔', smirk: '😏', neutral_face: '😐', expressionless: '😑',
+    rolled_back_eyes: '🙄', dizzy_face: '😵', sleeping_face: '😪', drooling_face: '🤤',
+    face_with_tears_of_joy: '😂', smiling_face_with_sunglasses: '😎',
+    hugging_face: '🤗', smiling_face_with_hearts: '🥰', kissing_heart: '😘',
+    raised_hands: '🙌', waving_hand: '👋', ok_woman: '🙆', autos: '🙇',
+    muscular_arm: '💪', teamwork: '🤝', fist_right: '✊', violet_heart: '💜',
+    orange_heart: '🧡', yellow_heart: '💛', broken_heart: '💔', heartpulse: '💗',
+    gift: '🎁', balloon: '🎈', party_popper: '🎊', confetti: '🎊',
+    check_mark: '✔️', heavy_check: '✔️', x_mark: '❌', warning_symbol: '⚠️',
+    no_entry: '⛔', radio_button: '🔘', small_blue_diamond: '🔹',
+    mag: '🔍', mag_right: '🔎', bulb_on: '💡', electric_plug: '🔌',
+    battery: '🔋', computer_disk: '💽', desktop: '🖥️', keyboard: '⌨️',
+    chart: '📈', chart_with_downwards_trend: '📉', bar_chart: '📊',
+    calendar: '📅', clock: '⏰', hourglass: '⌛', stopwatch: '⏱️',
+    file: '📄', page_facing_up: '📄', ledger: '📒', notebook: '📓',
+    books: '📚', book_open: '📖', pencil: '✏️', black_nib: '✒️',
+    computer_mouse: '🖱️', joystick: '🕹️', video_game: '🎮',
+    earth_americas: '🌎', earth_asia: '🌏', globe_with_meridians: '🌐',
+    sunrise: '🌅', sunset: '🌇', night_with_stars: '🌃',
+    rainbow: '🌈', sun_with_face: '🌞', crescent_moon: '🌙',
+    zebra: '🦓', fox: '🦊', panda: '🐼', lion: '🦁', tiger: '🐯',
+    whale: '🐳', dolphin: '🐬', octopus: '🐙', butterfly: '🦋',
+    rose: '🌹', sunflower: '🌻', cherry_blossom: '🌸', four_leaf_clover: '🍀',
+    coffee: '☕', tea: '🍵', beer: '🍺', pizza: '🍕', cake: '🍰',
+    airplane: '✈️', car: '🚗', train: '🚆', bicycle: '🚲', rocket_ship: '🚀'
   };
 
   // 提取标题中的自定义锚点 {#id}，返回 { text, id }
@@ -293,13 +352,46 @@
     });
   }
 
-  function renderToc(headings) {
-    const items = headings.filter((heading) => heading.level <= 3);
-    if (!items.length) return '<div class="vp-toc"><div class="vp-toc-title">目录</div><span>暂无标题</span></div>';
+  // VitePress 默认 @mdit-vue/plugin-toc：nav.table-of-contents > ul > li > a
+  // 默认只取 h2/h3，shouldAllowNested = false（扁平列表），且不生成「目录」标题。
+  // 层级可由 frontmatter outline: [2,4] / outline: deep 或全局配置覆盖。
+  function normalizeOutline(value) {
+    if (Array.isArray(value)) {
+      if (!value.length) return [7, 0]; // outline: false → 不收录任何层级
+      const min = Math.max(1, Number(value[0]) || 2);
+      const max = Math.max(min, Number(value[1]) || min);
+      return [min, max];
+    }
+    if (typeof value === 'number') return [Math.max(1, value), Math.max(1, value)];
+    if (/^(deep|all)$/i.test(String(value || ''))) return [2, 6];
+    return tocLevels;
+  }
+
+  function frontmatterOutline(lines) {
+    if (!lines.length || lines[0].trim() !== '---') return null;
+    for (let i = 1; i < lines.length; i += 1) {
+      if (lines[i].trim() === '---') {
+        const match = lines.slice(1, i).join('\n').match(/^outline\s*:\s*(.+)$/im);
+        if (!match) return null;
+        const raw = match[1].trim();
+        if (/^false$/i.test(raw)) return [];
+        const range = raw.match(/^\[\s*(\d+)\s*,\s*(\d+)\s*\]$/);
+        if (range) return [Number(range[1]), Number(range[2])];
+        if (/^\d+$/.test(raw)) return [Number(raw), Number(raw)];
+        if (/^(deep|all)$/i.test(raw)) return [2, 6];
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function renderToc(headings, levels) {
+    const [min, max] = normalizeOutline(levels);
+    const items = headings.filter((heading) => heading.level >= min && heading.level <= max);
     const links = items
-      .map((heading) => `<a class="vp-toc-level-${heading.level}" href="#${escapeHtml(heading.id)}">${escapeHtml(heading.text)}</a>`)
+      .map((heading) => `<li><a href="#${escapeHtml(heading.id)}">${escapeHtml(heading.text)}</a></li>`)
       .join('');
-    return `<div class="vp-toc"><div class="vp-toc-title">目录</div>${links}</div>`;
+    return `<nav class="vp-toc table-of-contents"><ul>${links}</ul></nav>`;
   }
 
   function inline(raw) {
@@ -332,7 +424,16 @@
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
       (_match, alt, url) => `<img src="${safeImageUrl(url)}" alt="${alt || ''}">`);
     s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g,
-      (_match, text, url) => `<a href="${safeUrl(url)}" target="_blank" rel="noreferrer">${text}</a>`);
+      (_match, text, url) => {
+        const href = safeUrl(url);
+        const external = /^(https?:)?\/\//i.test(url) || /^mailto:/i.test(url);
+        const attrs = external
+          ? ' class="external-link" target="_blank" rel="noreferrer"'
+          : ` href="${href}"`;
+        return external
+          ? `<a href="${href}"${attrs}>${text}</a>`
+          : `<a${attrs}>${text}</a>`;
+      });
 
     // Emoji 缩写：:smile: → 😄（VitePress 默认支持）
     s = s.replace(/:([a-z0-9_+-]+):/gi, (match, name) => EMOJI[name.toLowerCase()] || match);
@@ -385,7 +486,18 @@
     const titleMatch = rest.match(/title="([^"]+)"/) || rest.match(/\[([^\]]+)\]/);
     if (titleMatch) title = titleMatch[1];
 
-    return { lang, highlight, title };
+    // VitePress 行号：站点默认开启，可用 :no-line-numbers 关闭，:line-numbers=5 指定起始行。
+    let lineNumbers = DEFAULT_LINE_NUMBERS;
+    let startLine = 1;
+    if (/:no-line-numbers\b/.test(rest)) lineNumbers = false;
+    const lineMatch = rest.match(/:line-numbers(?:=(\d+))?/);
+    if (lineMatch) {
+      lineNumbers = true;
+      startLine = lineMatch[1] ? Number(lineMatch[1]) : 1;
+    }
+
+    const active = /(?:^|\s)active(?:\s|$)/.test(rest);
+    return { lang, highlight, title, lineNumbers, startLine, active };
   }
 
   function highlightedLines(spec, total) {
@@ -409,15 +521,83 @@
     return result;
   }
 
-  function buildCodeHtml(lang, highlight, title, codeLines) {
-    const activeLines = highlightedLines(highlight, codeLines.length);
-    const highlighter = createHighlighter(lang);
-    const body = codeLines
-      .map((line, index) => `<span class="vp-line${activeLines.has(index + 1) ? ' highlighted' : ''}">${highlighter.line(line) || ' '}</span>`)
+  // VitePress Shiki transformers: // [!code highlight] / focus / ++ / -- / error / warning
+  function readCodeMarker(rawLine) {
+    const text = String(rawLine ?? '');
+    const match = text.match(/\s*(?:\/\/|#|<!--)\s*\[!code\s+(highlight|focus|focus:\d+|\+\+|--|error|warning)\]\s*(?:-->)?\s*$/i);
+    if (!match) return { text, tag: '', cls: '', focusCount: 0 };
+    const tag = match[1].toLowerCase();
+    const clean = text.slice(0, match.index).replace(/\s+$/, '');
+    if (tag === 'highlight') return { text: clean, tag, cls: 'highlighted', focusCount: 0 };
+    if (tag === 'focus') return { text: clean, tag, cls: 'has-focus', focusCount: 1 };
+    if (/^focus:\d+$/.test(tag)) return { text: clean, tag, cls: 'has-focus', focusCount: Number(tag.slice(6)) };
+    if (tag === '++') return { text: clean, tag, cls: 'diff add', focusCount: 0 };
+    if (tag === '--') return { text: clean, tag, cls: 'diff remove', focusCount: 0 };
+    if (tag === 'error') return { text: clean, tag, cls: 'highlighted error', focusCount: 0 };
+    return { text: clean, tag, cls: 'highlighted warning', focusCount: 0 };
+  }
+
+  // Shiki token 行 → HTML；双主题颜色以 CSS 变量写在 style 上，由 styles.css 按亮/暗主题切换。
+  function shikiTokenHtml(tokens) {
+    if (!tokens || !tokens.length) return ' ';
+    const html = tokens
+      .map((token) => {
+        const text = escapeHtml(token.content);
+        return token.style ? `<span class="shiki-tok" style="${token.style}">${text}</span>` : text;
+      })
       .join('');
-    const attr = lang ? ` class="lang-${escapeHtml(lang)}"` : '';
+    return html || ' ';
+  }
+
+  function buildCodeHtml(lang, info, codeLines) {
+    const highlight = info.highlight || '';
+    const title = info.title || '';
+    const lineNumbers = info.lineNumbers !== false;
+    const startLine = Number(info.startLine) || 1;
+    const activeLines = highlightedLines(highlight, codeLines.length);
+    const markers = codeLines.map((rawLine) => readCodeMarker(rawLine));
+
+    // Shiki 就绪时整段高亮一次（保留 VitePress 行结构与行标记）；
+    // 未就绪 / 语言未覆盖 / 初始化失败时降级到内置正则，保证离线始终可用。
+    let shikiLines = null;
+    if (window.ShikiBundle && window.ShikiBundle.isReady && window.ShikiBundle.isReady()) {
+      shikiLines = cachedShikiTokens(markers.map((m) => m.text).join('\n'), lang);
+    }
+    const fallback = shikiLines ? null : createHighlighter(lang);
+
+    let focusUntil = -1;
+    let hasFocus = false;
+
+    const body = markers
+      .map((marker, index) => {
+        if (marker.focusCount) focusUntil = Math.max(focusUntil, index + marker.focusCount - 1);
+        const focused = index <= focusUntil;
+        if (focused) hasFocus = true;
+        const classes = ['vp-line'];
+        if (marker.cls) marker.cls.split(' ').forEach((name) => classes.push(name));
+        if (activeLines.has(index + 1) && !classes.includes('highlighted')) classes.push('highlighted');
+        if (focused && !classes.includes('has-focus')) classes.push('has-focus');
+        const lineHtml = shikiLines
+          ? shikiTokenHtml(shikiLines[index])
+          : (fallback.line(marker.text) || ' ');
+        return `<span class="${classes.join(' ')}">${lineHtml}</span>`;
+      })
+      .join('');
+
+    const langName = String(lang || 'txt');
+    const langClass = `language-${langName.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+    const classes = [langClass, 'vp-code-block'];
+    if (lineNumbers) classes.push('line-numbers-mode');
+    if (hasFocus) classes.push('has-focused-lines');
+    if (info.active) classes.push('active');
+
+    const lineNumbersHtml = lineNumbers
+      ? `<div class="line-numbers-wrapper" aria-hidden="true">${codeLines
+          .map((_line, index) => `<span class="line-number">${startLine + index}</span>`)
+          .join('')}</div>`
+      : '';
     const head = title ? `<div class="vp-code-title">${escapeHtml(title)}</div>` : '';
-    return `${head}<pre><code${attr}>${body}</code></pre>`;
+    return `${head}<div class="${classes.join(' ')}"><button type="button" class="copy" title="复制代码" aria-label="复制代码"></button><span class="lang">${escapeHtml(langName)}</span><pre class="vp-code"><code>${body}</code></pre>${lineNumbersHtml}</div>`;
   }
 
   function renderCodeGroup(innerLines) {
@@ -434,10 +614,10 @@
           index += 1;
         }
         const title = info.title || `代码 ${blocks.length + 1}`;
-        blocks.push({
-          title,
-          html: buildCodeHtml(info.lang, info.highlight, title, codeLines)
-        });
+        info.active = blocks.length === 0;
+        // VitePress code-group 用 [title] 作标签页名，代码块内不再重复显示标题。
+        info.title = '';
+        blocks.push({ title, html: buildCodeHtml(info.lang, info, codeLines) });
       }
       index += 1;
     }
@@ -450,50 +630,68 @@
       `<div class="vp-code-panel${panelIndex === 0 ? ' active' : ''}" data-group="${groupId}" data-index="${panelIndex}">${block.html}</div>`
     ).join('');
 
-    return `<div class="vp-code-group" data-group="${groupId}"><div class="vp-code-tabs">${tabs}</div><div class="vp-code-panels">${panels}</div></div>`;
+    return `<div class="vp-code-group" data-group="${groupId}"><div class="tabs vp-code-tabs">${tabs}</div><div class="vp-code-panels">${panels}</div></div>`;
   }
 
-  // GitHub 风格 Alert：> [!NOTE] / [!TIP] / [!IMPORTANT] / [!WARNING] / [!CAUTION]
-  const GITHUB_ALERTS = {
-    note: { type: 'info', label: '说明', icon: 'ℹ️' },
-    tip: { type: 'tip', label: '提示', icon: '💡' },
-    important: { type: 'tip', label: '重要', icon: '❗' },
-    warning: { type: 'warning', label: '警告', icon: '⚠️' },
-    caution: { type: 'danger', label: '注意', icon: '🚨' }
-  };
-
-  function renderGithubAlert(kind, innerLines) {
-    const meta = GITHUB_ALERTS[kind] || GITHUB_ALERTS.note;
-    const content = render(innerLines.join('\n'), false);
-    return `<div class="vp-admonition ${meta.type} github-alert"><div class="vp-admonition-title"><span class="vp-admonition-badge">${meta.icon} ${meta.label}</span></div><div class="vp-admonition-content">${content}</div></div>`;
+  // GitHub Alert 直接复用自定义容器：标题取 [!TYPE] 后的自定义文字，否则取容器 labels。
+  // 与 VitePress githubAlertsPlugin 一致，支持 [!DANGER] 扩展。
+  function renderGithubAlert(kind, customTitle, innerLines) {
+    const type = String(kind || '').toLowerCase();
+    const label = String(customTitle || '').trim() || CONTAINER_LABELS[type] || String(kind || '');
+    return renderAdmonition(type, label, innerLines);
   }
 
-  function renderAdmonition(type, title, innerLines) {
+  // 解析 ::: tip 标题 {open .class #id} 这类围栏属性
+  function parseContainerInfo(rawInfo) {
+    let title = String(rawInfo || '').trim();
+    let open = false;
+    let noTitle = false;
+    const classes = [];
+    const attrs = [];
+    title = title.replace(/\s*\{([^}]*)\}\s*$/, (_match, spec) => {
+      String(spec).trim().split(/\s+/).filter(Boolean).forEach((token) => {
+        if (token === 'open') open = true;
+        else if (token === 'no-title') noTitle = true;
+        else if (token.startsWith('.')) classes.push(token.slice(1));
+        else if (token.startsWith('#')) attrs.push(`id="${escapeHtml(token.slice(1))}"`);
+        else if (/^[A-Za-z-][\w-]*=/.test(token)) {
+          const pair = token.match(/^([A-Za-z-][\w-]*)=(.*)$/);
+          if (pair) attrs.push(`${pair[1]}="${escapeHtml(pair[2])}"`);
+        }
+      });
+      return '';
+    }).trim();
+    return { title, open, noTitle, classes, attrs: attrs.join(' ') };
+  }
+
+  function renderAdmonition(type, title, innerLines, options = {}) {
     if (type === 'code-group') return renderCodeGroup(innerLines);
-    if (type === 'raw') return innerLines.join('\n');
+    // VitePress raw 容器：包裹 <div class="vp-raw">，内部 Markdown 仍然解析。
+    if (type === 'raw') return `<div class="vp-raw">${render(innerLines.join('\n'), false)}</div>`;
 
     const content = render(innerLines.join('\n'), false);
-    const defaults = {
-      tip: '提示',
-      info: '信息',
-      warning: '注意',
-      danger: '警告',
-      details: '详情'
-    };
-    const label = title || defaults[type] || type;
+    const label = title || CONTAINER_LABELS[type] || type;
+    const rootClasses = ['vp-admonition', 'custom-block', escapeHtml(type)];
+    if (Array.isArray(options.classes)) options.classes.forEach((name) => rootClasses.push(escapeHtml(name)));
+    const extraAttrs = options.attrs ? ` ${options.attrs}` : '';
 
     if (type === 'details') {
-      return `<details class="vp-details"><summary>${inline(label)}</summary><div class="vp-details-content">${content}</div></details>`;
+      const openAttr = options.open ? ' open' : '';
+      return `<details class="vp-details ${rootClasses.join(' ')}"${openAttr}${extraAttrs}><summary>${inline(label)}</summary><div class="vp-details-content">${content}</div></details>`;
     }
 
-    const badge = escapeHtml(type.toUpperCase());
-    return `<div class="vp-admonition ${escapeHtml(type)}"><div class="vp-admonition-title"><span class="vp-admonition-badge">${badge}</span>${inline(label)}</div><div class="vp-admonition-content">${content}</div></div>`;
+    // VitePress 标题是 <p class="custom-block-title">；图标由 CSS mask ::before 提供，不用 emoji 徽章。
+    const titleHtml = options.noTitle
+      ? ''
+      : `<p class="vp-admonition-title custom-block-title">${inline(label)}</p>`;
+    return `<div class="${rootClasses.join(' ')}"${extraAttrs}>${titleHtml}<div class="vp-admonition-content">${content}</div></div>`;
   }
 
   function render(source, isRoot = true) {
     const normalized = String(source ?? '').replace(/\r\n?/g, '\n');
     let lines = normalized.split('\n');
     let frontmatterOffset = 0;
+    const outlineLevels = frontmatterOutline(lines);
     if (isRoot && extractFrontmatter(lines) !== lines) {
       // extractFrontmatter 移除的行数 = 原始行数 - 移除后行数
       frontmatterOffset = lines.length - extractFrontmatter(lines).length;
@@ -524,7 +722,7 @@
 
       if (/^\s*\[\[toc\]\]\s*$/i.test(line)) {
         flushParagraph();
-        out.push(renderToc(headings));
+        out.push(renderToc(headings, outlineLevels || undefined));
         continue;
       }
 
@@ -533,18 +731,25 @@
         continue;
       }
 
-      const containerMatch = line.match(/^:::\s*([\w-]*)\s*(.*)$/);
+      // 容器围栏：支持 ::: / :::: 嵌套，闭合围栏长度必须 >= 开启围栏。
+      const containerMatch = line.match(/^(:{3,})\s*([\w-]*)\s*(.*)$/);
       if (containerMatch) {
         flushParagraph();
-        const type = (containerMatch[1] || 'tip').toLowerCase();
-        const title = containerMatch[2] || '';
+        const fenceLength = containerMatch[1].length;
+        const type = (containerMatch[2] || 'tip').toLowerCase();
+        const parsed = parseContainerInfo(containerMatch[3]);
         const innerLines = [];
         i += 1;
-        while (i < lines.length && !/^:::\s*$/.test(lines[i])) {
+        while (i < lines.length) {
+          const close = lines[i].match(/^(:{3,})\s*$/);
+          if (close && close[1].length >= fenceLength) {
+            i += 1;
+            break;
+          }
           innerLines.push(lines[i]);
           i += 1;
         }
-        out.push(renderAdmonition(type, title, innerLines));
+        out.push(renderAdmonition(type, parsed.title, innerLines, parsed));
         continue;
       }
 
@@ -558,7 +763,7 @@
           codeLines.push(lines[i]);
           i += 1;
         }
-        out.push(buildCodeHtml(info.lang, info.highlight, info.title, codeLines));
+        out.push(buildCodeHtml(info.lang, info, codeLines));
         continue;
       }
 
@@ -597,7 +802,8 @@
         const level = heading[1].length;
         const parts = splitHeadingId(heading[2]);
         const id = parts.id || slugify(parts.text);
-        out.push(`<h${level} id="${escapeHtml(id)}">${inline(parts.text)}</h${level}>`);
+        const anchor = `<a class="header-anchor" href="#${escapeHtml(id)}" aria-hidden="true">#</a>`;
+        out.push(`<h${level} id="${escapeHtml(id)}">${inline(parts.text)}${anchor}</h${level}>`);
         continue;
       }
 
@@ -610,17 +816,44 @@
       if (/^\s*>\s?/.test(line)) {
         flushParagraph();
         const quoteLines = [];
-        while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
-          quoteLines.push(lines[i].replace(/^\s*>\s?/, ''));
-          i += 1;
+        while (i < lines.length) {
+          const quoted = lines[i].match(/^\s*>\s?(.*)$/);
+          if (quoted) {
+            quoteLines.push(quoted[1]);
+            i += 1;
+            continue;
+          }
+          // VitePress / CommonMark lazy continuation：无 > 的普通段落行仍属于引用块。
+          const previous = quoteLines[quoteLines.length - 1];
+          const plain = lines[i];
+          const isBlockStart = /^\s*(#{1,6}\s|```|:::|>|\d+[.)]\s|[-*+]\s)/.test(plain)
+            || /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(plain);
+          if (quoteLines.length && plain.trim() && previous && previous.trim() && !isBlockStart) {
+            quoteLines.push(plain.trim());
+            i += 1;
+            continue;
+          }
+          break;
         }
         i -= 1;
-        // GitHub Alert：引用块首行是 [!NOTE] 等标记时渲染为提示框
-        const alertMatch = quoteLines[0] && quoteLines[0].trim().match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i);
+        // GitHub Alert：支持 [!NOTE] 自定义标题、[!DANGER]，并复用容器标签。
+        const alertMatch = quoteLines[0] && quoteLines[0].trim()
+          .match(/^\[!(TIP|NOTE|INFO|IMPORTANT|WARNING|CAUTION|DANGER)\]([^\n\r]*)/i);
         if (alertMatch) {
-          out.push(renderGithubAlert(alertMatch[1].toLowerCase(), quoteLines.slice(1)));
+          out.push(renderGithubAlert(alertMatch[1].toLowerCase(), alertMatch[2] || '', quoteLines.slice(1)));
         } else {
-          out.push(`<blockquote>${quoteLines.map(inline).join('<br>')}</blockquote>`);
+          // 按空行切分引用块内的段落，与 VitePress/CommonMark 一致。
+          const paras = [];
+          let buf = [];
+          quoteLines.forEach((line) => {
+            if (!line.trim()) {
+              if (buf.length) { paras.push(buf.join('<br>')); buf = []; }
+            } else {
+              buf.push(inline(line));
+            }
+          });
+          if (buf.length) paras.push(buf.join('<br>'));
+          out.push(`<blockquote>${paras.map((p) => `<p>${p}</p>`).join('')}</blockquote>`);
         }
         continue;
       }
@@ -698,8 +931,12 @@
     inline,
     escapeHtml,
     setResourceResolver,
+    setTocLevels: (levels) => {
+      if (Array.isArray(levels) && levels.length === 2) tocLevels = [Number(levels[0]) || 2, Number(levels[1]) || 3];
+    },
     onKatexReady,
     createHighlighter,
+    shikiCacheStats: () => ({ size: shikiCache.size, limit: SHIKI_CACHE_LIMIT }),
     parseCodeInfo,
     // 大纲面板：解析标题（跳过 frontmatter 与代码块），返回 { level, text, id, line }
     getHeadings: (source) => {

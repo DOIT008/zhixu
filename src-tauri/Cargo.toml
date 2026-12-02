@@ -1,0 +1,28 @@
+[package]
+name = "zhixu"
+version = "1.1.0"
+description = "知序 — Rust 内核 Markdown 编辑器"
+authors = ["WorkBuddy"]
+license = "MIT"
+repository = "https://github.com/DOIT008/zhixu"
+edition = "2024"
+rust-version = "1.92"
+
+[lib]
+name = "zhixu_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "6"
+tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2"
+ureq = { version = "2", features = ["json"] }
+base64 = "0.22"
+sha1 = "0.10"
+image = "0.25"
