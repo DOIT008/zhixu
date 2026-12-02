@@ -3369,3 +3369,39 @@ body.theme-sepia .markdown-body {
   --vp-block-danger-bg: rgba(168, 59, 55, .10); --vp-block-danger-border: #c49a97; --vp-block-danger-text: #8f2f2b;
   --vp-code-block-color: #2e3b32;
 }
+
+/* ==========================================================================
+   系统窗口材质（Mica / Acrylic）
+   --------------------------------------------------------------------------
+   仅当 Tauri setEffects 成功（body.window-material）时生效：
+   标题栏 / 工具栏 / 状态栏 / 目录区透明，直接透出系统 Mica 材质；
+   编辑区与预览区强制实色（--paper-solid），保证长时间阅读对比度。
+   材质不可用时 class 不添加，自动回退到上面的 CSS 模拟玻璃层。
+   ========================================================================== */
+body.window-material,
+html:has(body.window-material) { background: transparent !important; }
+body.window-material::before { display: none !important; }
+
+/* chrome 区：去掉模拟玻璃底与 CSS blur，把绘制交给系统材质 */
+body.window-material .titlebar,
+body.window-material .toolbar,
+body.window-material .statusbar,
+body.window-material .sidebar {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+body.window-material .titlebar,
+body.window-material .toolbar { border-bottom-color: var(--paper-line-soft) !important; }
+body.window-material .statusbar { border-top-color: var(--paper-line-soft) !important; }
+body.window-material .sidebar .pane-head { background: transparent !important; }
+
+/* 阅读区：强制实色，压过各主题 .panel 的半透明模拟玻璃 */
+body.window-material #editorPane,
+body.window-material #previewPane {
+  background: var(--paper-solid) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: var(--shadow) !important;
+}
