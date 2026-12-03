@@ -6,6 +6,7 @@ use sha1::{Digest as _, Sha1};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::fs::OpenOptions;
+use std::os::windows::process::CommandExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -337,6 +338,7 @@ fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: App
             const SCRIPT: &str = "$ErrorActionPreference='Stop';$p=(Get-ItemProperty 'HKCU:\\Control Panel\\Desktop').WallPaper;if(-not $p){exit 1};Add-Type -AssemblyName System.Drawing;$img=[System.Drawing.Image]::FromFile($p);$w=[Math]::Min(24,$img.Width);$h=[Math]::Min(24,$img.Height);$bmp=New-Object System.Drawing.Bitmap($img,$w,$h);$r=0;$g=0;$b=0;$n=0;for($x=0;$x -lt $w;$x++){for($y=0;$y -lt $h;$y++){$c=$bmp.GetPixel($x,$y);$r+=[int]$c.R;$g+=[int]$c.G;$b+=[int]$c.B;$n++}};$img.Dispose();$bmp.Dispose();Write-Output ('{0:X2}{1:X2}{2:X2}' -f [int]($r/$n),[int]($g/$n),[int]($b/$n))";
             match Command::new("powershell")
                 .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
+                .creation_flags(0x0800_0000) // CREATE_NO_WINDOW — 隐藏控制台窗口
                 .output()
             {
                 Ok(out) if out.status.success() => {
@@ -716,6 +718,7 @@ fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: App
                 let output = std::process::Command::new("git")
                     .arg("pull")
                     .current_dir(ws)
+                    .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
                     .output()
                     .map_err(|e| e.to_string())?;
                 if !output.status.success() {
@@ -739,7 +742,7 @@ fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: App
             if let Some(parent) = path.parent() { let _ = fs::create_dir_all(parent); }
             let doc = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>{}</title></head><body>{}</body></html>", title, html);
             fs::write(&path, doc).map_err(|e| e.to_string())?;
-            let _ = std::process::Command::new("cmd").args(["/c", "start", "", path.to_string_lossy().as_ref()]).spawn();
+            let _ = std::process::Command::new("cmd").args(["/c", "start", "", path.to_string_lossy().as_ref()]).creation_flags(0x0800_0000).spawn();
             let size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
             Ok(json!({ "ok": true, "filePath": path.to_string_lossy(), "size": size, "canceled": false }))
         }
@@ -784,6 +787,13 @@ fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: App
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // 已有实例时聚焦已有窗口，不新开
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(AppState::default())
