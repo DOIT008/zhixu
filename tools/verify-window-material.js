@@ -65,16 +65,35 @@ const caps = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/capabilities/
     const el = document.querySelector(s);
     if (!el) return null;
     const cs = getComputedStyle(el);
-    return { bg: cs.backgroundColor, blur: cs.backdropFilter || cs.webkitBackdropFilter, border: cs.borderBottomColor || cs.borderColor, shadow: cs.boxShadow };
+    return { bg: cs.backgroundColor, blur: cs.backdropFilter || cs.webkitBackdropFilter, border: cs.borderBottomColor || cs.borderColor, borderBottomWidth: cs.borderBottomWidth, borderTopWidth: cs.borderTopWidth, shadow: cs.boxShadow };
   }, sel);
   const semi = (bg) => /rgba\([^)]*,\s*0?\.\d+\)/.test(bg || '');
+  const alphaOf = (bg) => { const m = (bg || '').match(/rgba\([^)]*,\s*(0?\.\d+|1)\)/); return m ? Number(m[1]) : 0; };
   const blurred = (b) => !!b && b !== 'none' && /blur\(/.test(b);
-  for (const [name, sel] of [['标题栏', '.titlebar'], ['工具栏', '.toolbar'], ['状态栏', '.statusbar'], ['目录区', '#sidebar']]) {
+  const blurPxOf = (b) => { const m = (b || '').match(/blur\(([\d.]+)px\)/); return m ? Number(m[1]) : 0; };
+  for (const [name, sel] of [['标题栏', '.titlebar'], ['工具栏', '.toolbar'], ['状态栏', '.statusbar']]) {
     const s = await styleOf(sel);
     check(name + '半透明', s && semi(s.bg), JSON.stringify(s));
     check(name + '有磨砂 blur', s && blurred(s.blur), JSON.stringify(s));
     check(name + '有描边/高光', s && !!s.shadow && s.shadow !== 'none', JSON.stringify(s));
   }
+  const titlebar = await styleOf('.titlebar');
+  const toolbar = await styleOf('.toolbar');
+  const statusbar = await styleOf('.statusbar');
+  const mainGutter = await styleOf('.main');
+  const sidebarGlass = await styleOf('#sidebar');
+  const glassAlpha = (s) => s ? alphaOf(s.bg) : 0;
+  check('标题栏透明度适中（0.6~0.78）', titlebar && glassAlpha(titlebar) >= 0.6 && glassAlpha(titlebar) <= 0.78, JSON.stringify(titlebar));
+  check('标题栏与工具栏之间无分隔线', titlebar && titlebar.borderBottomWidth === '0px', JSON.stringify(titlebar));
+  for (const [name, s] of [['工具栏', toolbar], ['状态栏', statusbar], ['面板间隙', mainGutter]]) {
+    check(name + '透明度适中（0.6~0.78）', s && glassAlpha(s) >= 0.6 && glassAlpha(s) <= 0.78, JSON.stringify(s));
+  }
+  check('目录区更透一档（alpha 0.02~0.18）', sidebarGlass && glassAlpha(sidebarGlass) >= 0.02 && glassAlpha(sidebarGlass) <= 0.18, JSON.stringify(sidebarGlass));
+  check('目录区轻磨砂（blur 4~8px）', sidebarGlass && blurPxOf(sidebarGlass.blur) >= 4 && blurPxOf(sidebarGlass.blur) <= 8, JSON.stringify(sidebarGlass));
+  check('目录区有描边/高光', sidebarGlass && sidebarGlass.shadow !== 'none', JSON.stringify(sidebarGlass));
+  check('工具栏下方无白线', toolbar && toolbar.borderBottomWidth === '0px', JSON.stringify(toolbar));
+  check('状态栏上方无白线', statusbar && statusbar.borderTopWidth === '0px', JSON.stringify(statusbar));
+  check('顶栏/工具栏/状态栏/间隙同色', [titlebar, toolbar, statusbar, mainGutter].every(s => s && s.bg === titlebar.bg), JSON.stringify([titlebar, toolbar, statusbar, mainGutter].map(s => s && s.bg)));
   for (const [name, sel] of [['编辑区', '#editorPane'], ['预览区', '#previewPane']]) {
     const s = await styleOf(sel);
     check(name + '实色', s && !semi(s.bg), JSON.stringify(s));
@@ -84,6 +103,21 @@ const caps = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/capabilities/
   check('body 透明（透出系统材质）', bodyBg === 'rgba(0, 0, 0, 0)' || bodyBg === 'transparent', bodyBg);
   const beforeDisplay = await page.evaluate(() => getComputedStyle(document.body, '::before').display);
   check('模拟渐变底已隐藏（交给系统材质）', beforeDisplay === 'none', beforeDisplay);
+
+  console.log('\n== 菜单 / 下拉框磨砂 ==');
+  await page.evaluate(() => {
+    document.getElementById('appMenu').classList.add('open');
+    document.querySelector('#topmenu .menu-group[data-menu="edit"]').classList.add('open');
+  });
+  for (const [name, sel] of [
+    ['主菜单', '#appMenuPanel'],
+    ['编辑下拉', '#topmenu .menu-group[data-menu="edit"] > .dropdown'],
+    ['格式选择下拉', '#styleSelect .custom-select-menu']
+  ]) {
+    const s = await styleOf(sel);
+    check(name + '白色实底', s && s.bg === 'rgb(255, 255, 255)', JSON.stringify(s));
+    check(name + '无背景模糊', s && !blurred(s.blur), JSON.stringify(s));
+  }
 
   console.log('\n== 三主题磨砂质感保持 ==');
   for (const theme of ['dark', 'sepia', 'light']) {
@@ -95,9 +129,14 @@ const caps = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/capabilities/
     const sidebar = await styleOf('#sidebar');
     const editor = await styleOf('#editorPane');
     const preview = await styleOf('#previewPane');
-    check(theme + '：目录区半透明+blur', sidebar && semi(sidebar.bg) && blurred(sidebar.blur), JSON.stringify(sidebar));
+    const menu = await styleOf('#appMenuPanel');
+    const dropdown = await styleOf('#topmenu .menu-group[data-menu="edit"] > .dropdown');
+    check(theme + '：目录区更透一档+轻磨砂', sidebar && alphaOf(sidebar.bg) >= 0.02 && alphaOf(sidebar.bg) <= 0.18 && blurPxOf(sidebar.blur) >= 4 && blurPxOf(sidebar.blur) <= 8 && sidebar.shadow !== 'none', JSON.stringify(sidebar));
     check(theme + '：编辑区实色', editor && !semi(editor.bg), JSON.stringify(editor));
     check(theme + '：预览区实色', preview && !semi(preview.bg), JSON.stringify(preview));
+    const expectedMenuBg = { dark: 'rgb(26, 31, 41)', sepia: 'rgb(250, 246, 230)', light: 'rgb(255, 255, 255)' }[theme];
+    check(theme + '：菜单实色底', menu && menu.bg === expectedMenuBg && !blurred(menu.blur), JSON.stringify(menu));
+    check(theme + '：下拉实色底', dropdown && dropdown.bg === expectedMenuBg && !blurred(dropdown.blur), JSON.stringify(dropdown));
   }
 
   console.log('\n== 无页面错误 ==');
