@@ -859,6 +859,15 @@
           <label for="previewWidthCustom">自定义宽度（px）</label>
           <input type="number" id="previewWidthCustom" min="400" max="1600" placeholder="留空则使用上面的预置宽度" />
         </div>
+        <div class="form-field full">
+          <label for="windowMaterialSelect">窗口材质</label>
+          <select id="windowMaterialSelect">
+            <option value="acrylic">磨砂玻璃（Acrylic，透出壁纸色彩）</option>
+            <option value="mica">系统 Mica（性能更好，灰调）</option>
+            <option value="solid">实色（不透明，性能最好）</option>
+          </select>
+          <small class="field-hint">磨砂在拖动 / 缩放窗口时可能有轻微性能开销；机器吃力或追求流畅可改实色。</small>
+        </div>
       </div>
       <div class="settings-section-title full">GitHub 发布</div>
       <div class="form-grid">

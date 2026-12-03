@@ -3383,6 +3383,11 @@ body.theme-sepia .markdown-body {
 body.window-material,
 html:has(body.window-material) { background: transparent !important; }
 body.window-material::before { display: none !important; }
+/* 壁纸感知 tint：默认透明（无 tint 时 color-mix 退化为原色）；JS 读到壁纸主色后
+   覆盖为 #RRGGBB，chrome 区叠同色系 tint，磨砂与壁纸融为一体。 */
+body.window-material,
+body.window-material.theme-dark,
+body.window-material.theme-sepia { --wallpaper-tint: transparent; }
 
 /* chrome 区：半透明白玻璃 + blur，透出底层彩色雾；白描边 + 内高光形成磨砂卡片 */
 body.window-material .titlebar,
@@ -3434,7 +3439,7 @@ body.window-material .titlebar,
 body.window-material .toolbar,
 body.window-material .statusbar,
 body.window-material .main {
-  background: rgba(255, 255, 255, .7) !important;
+  background: color-mix(in srgb, var(--wallpaper-tint) 14%, rgba(255, 255, 255, .7)) !important;
   -webkit-backdrop-filter: blur(26px) saturate(1.7) !important;
   backdrop-filter: blur(26px) saturate(1.7) !important;
   border: 0 !important;
@@ -3444,7 +3449,7 @@ body.window-material.theme-dark .titlebar,
 body.window-material.theme-dark .toolbar,
 body.window-material.theme-dark .statusbar,
 body.window-material.theme-dark .main {
-  background: rgba(18, 25, 36, .78) !important;
+  background: color-mix(in srgb, var(--wallpaper-tint) 14%, rgba(18, 25, 36, .78)) !important;
   border: 0 !important;
   box-shadow: inset 0 1px 0 rgba(148, 163, 184, .14) !important;
 }
@@ -3452,7 +3457,7 @@ body.window-material.theme-sepia .titlebar,
 body.window-material.theme-sepia .toolbar,
 body.window-material.theme-sepia .statusbar,
 body.window-material.theme-sepia .main {
-  background: rgba(250, 246, 230, .78) !important;
+  background: color-mix(in srgb, var(--wallpaper-tint) 14%, rgba(250, 246, 230, .78)) !important;
   border: 0 !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 248, .8) !important;
 }
@@ -3537,19 +3542,19 @@ body.window-material .main { box-shadow: none !important; }
 /* 目录栏：更透一档的主题底 + 轻磨砂。
    壁纸能明显透出但被模糊压住，小字列表仍有稳定对比，不至于变成实心白板。 */
 body.window-material .sidebar {
-  background: rgba(255, 255, 255, .06) !important;
+  background: color-mix(in srgb, var(--wallpaper-tint) 26%, rgba(255, 255, 255, .06)) !important;
   -webkit-backdrop-filter: blur(6px) saturate(1.2) !important;
   backdrop-filter: blur(6px) saturate(1.2) !important;
   border-color: rgba(148, 163, 184, .16) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 8px 32px rgba(15, 23, 42, .08) !important;
 }
 body.window-material.theme-dark .sidebar {
-  background: rgba(20, 26, 37, .14) !important;
+  background: color-mix(in srgb, var(--wallpaper-tint) 20%, rgba(20, 26, 37, .14)) !important;
   border-color: rgba(148, 163, 184, .2) !important;
   box-shadow: inset 0 1px 0 rgba(148, 163, 184, .12), 0 8px 32px rgba(0, 0, 0, .28) !important;
 }
 body.window-material.theme-sepia .sidebar {
-  background: rgba(250, 246, 230, .12) !important;
+  background: color-mix(in srgb, var(--wallpaper-tint) 24%, rgba(250, 246, 230, .12)) !important;
   border-color: rgba(60, 100, 75, .18) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 248, .7), 0 8px 32px rgba(60, 80, 55, .1) !important;
 }

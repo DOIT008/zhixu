@@ -70,7 +70,8 @@ fn default_config() -> Value {
             "editorFr": 1,
             "previewFr": 1,
             "focusMode": false,
-            "sidebarCollapsed": false
+            "sidebarCollapsed": false,
+            "windowMaterial": "acrylic"
         },
         "github": {
             "enabled": false,
@@ -328,6 +329,27 @@ fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: App
             match result { Ok(_) => Ok(json!(true)), Err(e) => Err(e.to_string()) }
         }
         "getConfig" => Ok(cfg),
+        // 壁纸感知 tint：读注册表当前壁纸路径，缩到 24x24 取平均色，返回 #RRGGBB。
+        // 壁纸为空 / 读取失败时返回 Null，前端保持无 tint。PowerShell 冷启动较慢，
+        // 前端应空闲时异步调用，不阻塞首屏。
+        "getWallpaperTint" => {
+            use std::process::Command;
+            const SCRIPT: &str = "$ErrorActionPreference='Stop';$p=(Get-ItemProperty 'HKCU:\\Control Panel\\Desktop').WallPaper;if(-not $p){exit 1};Add-Type -AssemblyName System.Drawing;$img=[System.Drawing.Image]::FromFile($p);$w=[Math]::Min(24,$img.Width);$h=[Math]::Min(24,$img.Height);$bmp=New-Object System.Drawing.Bitmap($img,$w,$h);$r=0;$g=0;$b=0;$n=0;for($x=0;$x -lt $w;$x++){for($y=0;$y -lt $h;$y++){$c=$bmp.GetPixel($x,$y);$r+=[int]$c.R;$g+=[int]$c.G;$b+=[int]$c.B;$n++}};$img.Dispose();$bmp.Dispose();Write-Output ('{0:X2}{1:X2}{2:X2}' -f [int]($r/$n),[int]($g/$n),[int]($b/$n))";
+            match Command::new("powershell")
+                .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
+                .output()
+            {
+                Ok(out) if out.status.success() => {
+                    let hex = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                    if hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+                        Ok(json!(format!("#{}", hex)))
+                    } else {
+                        Ok(Value::Null)
+                    }
+                }
+                _ => Ok(Value::Null),
+            }
+        }
         "saveConfig" => {
             // 保留磁盘上已有的 lastWorkspace：前端 config 是启动快照，
             // 选择工作区后 Rust 写盘的新值不能被快照里的空/旧值覆盖回去，

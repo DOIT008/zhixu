@@ -54,13 +54,14 @@
       const win = windowApi.getCurrentWindow && windowApi.getCurrentWindow();
       if (win) win.close();
     },
-    // 系统窗口材质：Acrylic 优先（半透明磨砂，透出桌面壁纸的彩色，贴近参考图），
-    // 不支持时回退 Mica。必须透明窗口才可见；失败时静默降级到 CSS 模拟玻璃。
-    applyWindowMaterial: () => {
+    // 系统窗口材质：mode ∈ acrylic（半透明磨砂，透出壁纸彩色）/ mica（系统灰调，性能好）
+    // / solid（清空系统效果，实色窗口，性能最好）。必须透明窗口才可见；失败静默降级。
+    applyWindowMaterial: (mode) => {
       try {
         const win = windowApi.getCurrentWindow && windowApi.getCurrentWindow();
         if (!win || typeof win.setEffects !== 'function') return Promise.resolve(false);
-        return Promise.resolve(win.setEffects({ effects: ['acrylic', 'mica'] }))
+        const effects = mode === 'mica' ? ['mica'] : mode === 'solid' ? [] : ['acrylic', 'mica'];
+        return Promise.resolve(win.setEffects({ effects }))
           .then(() => true)
           .catch(() => false);
       } catch (_) { return Promise.resolve(false); }

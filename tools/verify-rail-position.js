@@ -1,4 +1,4 @@
-// 验证：标题导轨在仅预览模式下跟随正文右边缘；滚动条淡化生效
+// 验证：标题导轨跟随正文右缘（预览容器内侧 22px，避开滚动条）；滚动条常驻可见、滚动时加深
 const { chromium } = require('playwright');
 const path = require('path');
 
@@ -53,30 +53,30 @@ const geom = (page) => page.evaluate(() => {
 });
 
 (async () => {
-  // 1) 仅预览 + 760px：导轨应在正文盒子右侧约 12px，明显离开窗口边缘
+  // 1) 仅预览 + 760px：导轨跟随正文右缘、留在预览容器内侧 22px（避开 9px 滚动条）
   {
     const { browser, page } = await boot({ width: 1400, height: 900 }, '760px', 'preview');
     const g = await geom(page);
     check('导轨已渲染章节', g.ticks >= 3, `${g.ticks} 根`);
-    check('760px 限宽时导轨紧贴正文右缘', g.railRight - g.previewRight > 4 && g.railRight - g.previewRight < 22, `正文右缘 ${g.previewRight.toFixed(0)}，导轨 ${g.railRight.toFixed(0)}，差 ${(g.railRight - g.previewRight).toFixed(0)}px`);
+    check('760px 限宽时导轨贴近正文右缘内侧', g.previewRight - g.railRight >= 14 && g.previewRight - g.railRight <= 30, `正文右缘 ${g.previewRight.toFixed(0)}，导轨 ${g.railRight.toFixed(0)}，差 ${(g.previewRight - g.railRight).toFixed(0)}px`);
     check('导轨不再贴窗口最右边', g.bodyRight - g.railRight > 60, `距预览区右缘 ${(g.bodyRight - g.railRight).toFixed(0)}px`);
     await browser.close();
   }
 
-  // 2) 仅预览 + 铺满（100%）：导轨贴回容器右缘
+  // 2) 仅预览 + 铺满（100%）：导轨贴回容器右缘内侧
   {
     const { browser, page } = await boot({ width: 1400, height: 900 }, '100%', 'preview');
     const g = await geom(page);
     check('铺满时正文占满容器', g.bodyWidth - g.previewWidth < 2, `容器 ${g.bodyWidth.toFixed(0)} / 正文 ${g.previewWidth.toFixed(0)}`);
-    check('铺满时导轨贴右', g.bodyRight - g.railRight < 20, `距右缘 ${(g.bodyRight - g.railRight).toFixed(0)}px`);
+    check('铺满时导轨贴右（内侧 22px）', g.bodyRight - g.railRight >= 14 && g.bodyRight - g.railRight <= 30, `距右缘 ${(g.bodyRight - g.railRight).toFixed(0)}px`);
     await browser.close();
   }
 
-  // 3) 仅预览 + 窗口比限宽还窄：max() 兜底，导轨仍在右侧
+  // 3) 仅预览 + 窗口比限宽还窄：max() 兜底，导轨仍在正文右侧内侧
   {
     const { browser, page } = await boot({ width: 640, height: 800 }, '760px', 'preview');
     const g = await geom(page);
-    check('窄窗口下导轨不越过正文左移', g.railRight >= g.previewRight - 14, `正文右缘 ${g.previewRight.toFixed(0)}，导轨 ${g.railRight.toFixed(0)}`);
+    check('窄窗口下导轨不越过正文左移', g.previewRight - g.railRight >= 14 && g.previewRight - g.railRight <= 30, `正文右缘 ${g.previewRight.toFixed(0)}，导轨 ${g.railRight.toFixed(0)}`);
     await browser.close();
   }
 
@@ -84,30 +84,30 @@ const geom = (page) => page.evaluate(() => {
   {
     const { browser, page } = await boot({ width: 1400, height: 900 }, '760px', 'split');
     const g = await geom(page);
-    check('分屏模式导轨仍贴右', g.bodyRight - g.railRight < 20, `距右缘 ${(g.bodyRight - g.railRight).toFixed(0)}px`);
+    check('分屏模式导轨仍贴右（内侧 22px）', g.bodyRight - g.railRight >= 14 && g.bodyRight - g.railRight <= 30, `距右缘 ${(g.bodyRight - g.railRight).toFixed(0)}px`);
     await browser.close();
   }
 
-  // 5) 滚动条：默认隐藏、鼠标移入滚动区域才显形
+  // 5) 滚动条：常驻可见（好抓好拖），滚动中/靠边时加深
   {
     const { browser, page } = await boot({ width: 1000, height: 700 }, '760px', 'split');
     const css = require('fs').readFileSync(path.resolve(__dirname, '../src/renderer/styles.css'), 'utf8');
     const sb = (() => {
       return {
-        hasWidth7: /::-webkit-scrollbar\s*\{\s*width:\s*7px/.test(css),
-        hiddenByDefault: /::-webkit-scrollbar-thumb\s*\{\s*background:\s*transparent/.test(css),
-        hoverReveal: /:is\([^)]*\):hover::-webkit-scrollbar-thumb\s*\{\s*background:\s*rgba/.test(css),
-        editorHover: /#editor:hover::-webkit-scrollbar-thumb\s*\{\s*background:\s*rgba/.test(css),
-        thumbHover: /::-webkit-scrollbar-thumb:hover\s*\{\s*background:\s*rgba/.test(css),
-        darkHover: /body\.theme-dark :is\([^)]*\):hover::-webkit-scrollbar-thumb/.test(css)
+        hasWidth9: /::-webkit-scrollbar\s*\{\s*width:\s*9px/.test(css),
+        thumbVisibleByDefault: /::-webkit-scrollbar-thumb\s*\{\s*background:\s*rgba/.test(css),
+        scrollActiveDarkens: /\.scroll-active::-webkit-scrollbar-thumb/.test(css),
+        editorScrollbar: /#editor::-webkit-scrollbar-thumb\s*\{\s*background:\s*rgba/.test(css),
+        thumbHoverDarkens: /::-webkit-scrollbar-thumb:hover\s*\{\s*background:\s*rgba/.test(css),
+        darkThemeVariant: /body\.theme-dark\s*::-webkit-scrollbar-thumb\s*\{\s*background:\s*rgba/.test(css)
       };
     })();
-    check('滚动条宽度收窄为 7px', sb.hasWidth7);
-    check('滚动条默认完全隐藏', sb.hiddenByDefault);
-    check('鼠标移入滚动区域后显形', sb.hoverReveal);
-    check('编辑区单独适配 hover 显形', sb.editorHover);
-    check('抓住滑块时进一步加深', sb.thumbHover);
-    check('暗色主题 hover 后单独提亮', sb.darkHover);
+    check('全局滚动条宽度 9px', sb.hasWidth9);
+    check('滑块默认常驻可见', sb.thumbVisibleByDefault);
+    check('滚动中滑块加深', sb.scrollActiveDarkens);
+    check('编辑区滚动条单独样式', sb.editorScrollbar);
+    check('抓住滑块时进一步加深', sb.thumbHoverDarkens);
+    check('暗色主题滑块单独提亮', sb.darkThemeVariant);
     await browser.close();
   }
 

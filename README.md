@@ -31,6 +31,7 @@ Windows x64 用户可直接使用编译好的安装包，无需配置 Node.js / 
 | --- | --- | --- |
 | 最新 | [Releases 页面](https://github.com/DOIT008/zhixu/releases/latest) | 正式版安装包，含更新说明 |
 | v1.1.0 | `zhixu-1.1.0-x64-setup.exe` | NSIS 安装程序，可自定义安装目录 |
+| v1.1.0 | `zhixu-1.1.0-x64-portable.exe` | 免安装便携版，双击即用（单文件，约 24MB） |
 
 也可直接下载：
 

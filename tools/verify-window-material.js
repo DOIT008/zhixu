@@ -32,12 +32,13 @@ const caps = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/capabilities/
         invoke: (n, pl) => {
           const name = (pl && pl.name) || n;
           const t = {
-            getConfig: () => ({ editor: { viewMode: 'split', theme: 'light' }, workspace: 'C:/ws' }),
+            getConfig: () => ({ editor: { viewMode: 'split', theme: 'light', windowMaterial: 'acrylic' }, workspace: 'C:/ws' }),
             restoreWorkspace: () => 'C:/ws', getTree: () => [], getGithubConfig: () => null,
             listRecentFiles: () => [], readFile: () => '', getWorkspace: () => 'C:/ws',
-            checkForUpdates: () => ({ available: false }), takeOpenFiles: () => []
+            checkForUpdates: () => ({ available: false }), takeOpenFiles: () => [],
+            getWallpaperTint: () => '#86d7f0'
           };
-          return Promise.resolve(t[name] || (String(name).startsWith('get') ? [] : null));
+          return Promise.resolve(typeof t[name] === 'function' ? t[name]() : (String(name).startsWith('get') ? [] : null));
         }
       },
       event: { listen: () => Promise.resolve(() => {}) },
@@ -60,6 +61,21 @@ const caps = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/capabilities/
   check('调用了 setEffects', calls.length >= 1, JSON.stringify(calls));
   check('Acrylic 优先、Mica 回退', JSON.stringify(calls[0] && calls[0].effects) === JSON.stringify(['acrylic', 'mica']), JSON.stringify(calls[0]));
 
+  console.log('\n== 材质开关：三种模式的 effects 映射 ==');
+  const modes = await page.evaluate(async () => {
+    const call = (m) => window.mdStudio.applyWindowMaterial(m).then(() => {
+      window.__effectCalls.push({ probe: m });
+      return window.__effectCalls[window.__effectCalls.length - 2].effects;
+    });
+    const solid = await call('solid');
+    const mica = await call('mica');
+    const acrylic = await call('acrylic');
+    return { solid, mica, acrylic };
+  });
+  check('solid → 空 effects（清空系统效果）', JSON.stringify(modes.solid) === JSON.stringify([]), JSON.stringify(modes.solid));
+  check('mica → 仅 mica', JSON.stringify(modes.mica) === JSON.stringify(['mica']), JSON.stringify(modes.mica));
+  check('acrylic → acrylic 优先 + mica 回退', JSON.stringify(modes.acrylic) === JSON.stringify(['acrylic', 'mica']), JSON.stringify(modes.acrylic));
+
   console.log('\n== CSS 磨砂玻璃质感（亮色） ==');
   const styleOf = (sel) => page.evaluate((s) => {
     const el = document.querySelector(s);
@@ -67,8 +83,20 @@ const caps = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/capabilities/
     const cs = getComputedStyle(el);
     return { bg: cs.backgroundColor, blur: cs.backdropFilter || cs.webkitBackdropFilter, border: cs.borderBottomColor || cs.borderColor, borderBottomWidth: cs.borderBottomWidth, borderTopWidth: cs.borderTopWidth, shadow: cs.boxShadow };
   }, sel);
-  const semi = (bg) => /rgba\([^)]*,\s*0?\.\d+\)/.test(bg || '');
-  const alphaOf = (bg) => { const m = (bg || '').match(/rgba\([^)]*,\s*(0?\.\d+|1)\)/); return m ? Number(m[1]) : 0; };
+  // Chromium 将 color-mix() 序列化为 color(srgb R G B / alpha) 而非 rgba(...)，两种格式都要兼容
+  const semi = (bg) => {
+    if (!bg) return false;
+    if (/rgba\([^)]*,\s*0?\.\d+\)/.test(bg)) return true;
+    const m = bg.match(/color\(srgb [\d.]+ [\d.]+ [\d.]+ \/ (0?\.\d+|1)\)/);
+    return !!m && Number(m[1]) < 1;
+  };
+  const alphaOf = (bg) => {
+    if (!bg) return 0;
+    let m = bg.match(/rgba\([^)]*,\s*(0?\.\d+|1)\)/);
+    if (m) return Number(m[1]);
+    m = bg.match(/color\(srgb [\d.]+ [\d.]+ [\d.]+ \/ (0?\.\d+|1)\)/);
+    return m ? Number(m[1]) : 0;
+  };
   const blurred = (b) => !!b && b !== 'none' && /blur\(/.test(b);
   const blurPxOf = (b) => { const m = (b || '').match(/blur\(([\d.]+)px\)/); return m ? Number(m[1]) : 0; };
   for (const [name, sel] of [['标题栏', '.titlebar'], ['工具栏', '.toolbar'], ['状态栏', '.statusbar']]) {
@@ -94,6 +122,15 @@ const caps = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/capabilities/
   check('工具栏下方无白线', toolbar && toolbar.borderBottomWidth === '0px', JSON.stringify(toolbar));
   check('状态栏上方无白线', statusbar && statusbar.borderTopWidth === '0px', JSON.stringify(statusbar));
   check('顶栏/工具栏/状态栏/间隙同色', [titlebar, toolbar, statusbar, mainGutter].every(s => s && s.bg === titlebar.bg), JSON.stringify([titlebar, toolbar, statusbar, mainGutter].map(s => s && s.bg)));
+
+  console.log('\n== 壁纸感知 tint ==');
+  await page.waitForTimeout(1500); // 等 requestIdleCallback 读取壁纸主色
+  const tintState = await page.evaluate(() => ({
+    varValue: document.documentElement.style.getPropertyValue('--wallpaper-tint'),
+    titlebarBg: getComputedStyle(document.querySelector('.titlebar')).backgroundColor
+  }));
+  check('壁纸主色写入 --wallpaper-tint', tintState.varValue.trim().toLowerCase() === '#86d7f0', JSON.stringify(tintState.varValue));
+  check('chrome 区叠上 tint（不再是无 tint 的纯白）', tintState.titlebarBg !== 'rgba(255, 255, 255, 0.7)', tintState.titlebarBg);
   for (const [name, sel] of [['编辑区', '#editorPane'], ['预览区', '#previewPane']]) {
     const s = await styleOf(sel);
     check(name + '实色', s && !semi(s.bg), JSON.stringify(s));

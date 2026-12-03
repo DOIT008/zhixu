@@ -102,7 +102,7 @@ const source = [
       imgShadow: cs('.markdown-body img')?.boxShadow,
       tableBorder: cs('.markdown-body th')?.borderTopColor,
       trZebra: cs('.markdown-body tr:nth-child(2n)')?.backgroundColor,
-      checkboxColor: cs('.markdown-body li.task input[type=checkbox]')?.accentColor,
+      checkboxBorder: cs('.markdown-body li.task input[type=checkbox]')?.borderColor,
       tocLinks: qa('.markdown-body nav.table-of-contents li a').map((a) => a.getAttribute('href')),
       codeTabs: qa('.markdown-body .vp-code-tab').map((b) => b.textContent),
       activeTab: q('.markdown-body .vp-code-tab.active')?.textContent,
@@ -125,7 +125,7 @@ const source = [
   check('引用多段渲染为多个 p', snap.quoteParas >= 2, String(snap.quoteParas));
   check('表格边框为 divider', snap.tableBorder === 'rgb(226, 226, 227)', snap.tableBorder);
   check('表格斑马纹生效', snap.trZebra === 'rgb(246, 246, 247)', snap.trZebra);
-  check('任务勾选框用品牌绿', snap.checkboxColor === 'rgb(66, 184, 131)', snap.checkboxColor);
+  check('任务勾选框边框用品牌绿（自绘样式）', snap.checkboxBorder === 'rgb(66, 184, 131)', snap.checkboxBorder);
   check('toc 默认只列 h2/h3', snap.tocLinks.join(',') === '#二级标题', snap.tocLinks.join(','));
   check('Emoji 扩充项 :zebra: 生效', snap.emojiZebra, String(snap.emojiZebra));
   check('代码组标签为 npm/pnpm', snap.codeTabs.join(',') === 'npm,pnpm', snap.codeTabs.join(','));

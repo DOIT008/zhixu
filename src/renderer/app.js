@@ -4800,6 +4800,10 @@
         customInput.value = String(width);
       }
     }
+    // 窗口材质：acrylic / mica / solid，老配置缺省 acrylic
+    if ($('windowMaterialSelect')) {
+      $('windowMaterialSelect').value = ['acrylic', 'mica', 'solid'].includes(ed.windowMaterial) ? ed.windowMaterial : 'acrylic';
+    }
     // 老配置只有 enabled 字段：迁移到 autoPublish，避免升级后行为突变
     $('ghAutoPublish').checked = gh.autoPublish !== undefined ? Boolean(gh.autoPublish) : Boolean(gh.enabled);
     $('ghConvertSyntax').checked = gh.convertSyntax !== false;
@@ -4896,7 +4900,8 @@
       ...((state.config && state.config.editor) || {}),
       autoSave: $('autoSaveEnabled').checked,
       autoSaveDelay: Math.max(5, Math.min(600, Number($('autoSaveDelay').value) || 30)),
-      previewWidth
+      previewWidth,
+      windowMaterial: $('windowMaterialSelect') ? $('windowMaterialSelect').value : 'acrylic'
     };
     const githubSettings = readGithubForm();
     try {
@@ -4911,6 +4916,7 @@
       state.previewWidth = previewWidth;
       applyPreviewWidth();
       syncPreviewWidthUI();
+      applyWindowMaterialMode(editorSettings.windowMaterial);
       restartAutoSaveTimer();
       $('settingsModal').classList.remove('open');
       toast(state.workspace ? '设置已保存（发布配置仅对当前工作区生效）' : '设置已保存', 'success');
@@ -6652,12 +6658,21 @@
     toast(`已在当前文档替换 ${hits.length} 处`, 'success');
   }
 
+  // 窗口材质三选一：acrylic（磨砂透壁纸）/ mica（系统灰调）/ solid（实色）。
+  // 成功时给 body 加 window-material 类走磨砂 CSS；solid 或失败时不加，走默认实色。
+  function applyWindowMaterialMode(mode) {
+    const m = ['acrylic', 'mica', 'solid'].includes(mode) ? mode : 'acrylic';
+    document.body.classList.remove('window-material');
+    try {
+      Promise.resolve(api.applyWindowMaterial(m)).then((ok) => {
+        if (ok && m !== 'solid') document.body.classList.add('window-material');
+      }).catch(() => {});
+    } catch (_) { /* 非 Tauri 环境忽略 */ }
+  }
+
   async function bootstrap() {
     try {
       perf('bootstrap start');
-      // 系统窗口材质异步启用，不阻塞首屏。Acrylic 优先：半透明磨砂透出桌面壁纸的彩色，
-      // 贴近参考图；不支持时回退 Mica，再失败则保留 CSS 模拟玻璃兜底。
-      try { Promise.resolve(api.applyWindowMaterial()).then((ok) => { if (ok) document.body.classList.add('window-material'); }).catch(() => {}); } catch (_) { /* 非 Tauri 环境忽略 */ }
       if (window.MarkdownRender && window.MarkdownRender.setResourceResolver) {
         window.MarkdownRender.setResourceResolver(resolveResourceUrl);
       }
@@ -6697,6 +6712,22 @@
       const savedMood = state.config.editor.mood;
       state.mood = ['auto', 'morning', 'day', 'dusk', 'night'].includes(savedMood) ? savedMood : 'auto';
       applyTheme();
+      // 窗口材质：按配置三选一（acrylic 磨砂 / mica / solid 实色），异步启用不阻塞首屏。
+      applyWindowMaterialMode(state.config.editor.windowMaterial);
+      // 壁纸感知 tint：空闲时读壁纸主色写入 CSS 变量，chrome 区叠同色系 tint；
+      // PowerShell 冷启动较慢，失败静默（无 tint 时 color-mix 退化为原色）。
+      try {
+        const requestTint = window.requestIdleCallback
+          ? (fn) => window.requestIdleCallback(fn, { timeout: 4000 })
+          : (fn) => setTimeout(fn, 800);
+        requestTint(() => {
+          api.getWallpaperTint().then((tint) => {
+            if (tint && typeof tint === 'string' && /^#[0-9a-fA-F]{6}$/.test(tint)) {
+              document.documentElement.style.setProperty('--wallpaper-tint', tint);
+            }
+          }).catch(() => {});
+        });
+      } catch (_) { /* 非 Tauri 环境忽略 */ }
       // 时段情绪色每 5 分钟刷新一次，跨时段自动切换（手动指定时保持不变）
       setInterval(applyMood, 5 * 60 * 1000);
       setPreviewOutlineVisible(state.config.editor.previewOutline !== false, false);
