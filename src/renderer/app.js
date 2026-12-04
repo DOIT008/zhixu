@@ -598,6 +598,11 @@
   }
 
   async function openPublishedSite() {
+    // 仓库配置按工作区隔离，先取当前文件夹的配置，避免用到切换前的旧快照。
+    try {
+      const gh = await api.getGithubConfig();
+      if (gh && state.config) state.config.github = gh;
+    } catch (_) { /* 取不到则用现有快照兜底 */ }
     const url = publishedSiteUrl();
     if (!url) { toast('请先配置站点地址或 GitHub 仓库', 'error'); return; }
     try {

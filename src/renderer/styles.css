@@ -2512,7 +2512,8 @@ body.theme-dark .gh-check-result { background: rgba(148, 163, 184, .06); border-
   pointer-events: none;
   transition: transform .2s ease, opacity .2s ease;
 }
-.toast.show { transform: translateY(0); opacity: 1; }
+/* show 时必须恢复鼠标事件，否则 toast 内的"打开线上"按钮点不动 */
+.toast.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
 .toast.success { background: #0b6e52; }
 .toast.error { background: #a52a2a; }
 /* 单一线性状态图标 + 圆形徽章底，避免彩色 emoji 的廉价感 */

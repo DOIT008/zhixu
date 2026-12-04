@@ -27,7 +27,7 @@ async function launchWith(siteUrl) {
           saveConfig: (cfg) => Promise.resolve(Object.assign({ github: gh }, cfg || {})),
         };
         if (name === 'openExternal') { window.__openedUrls.push((pl.args && pl.args[0]) || ''); return Promise.resolve(true); }
-        return Promise.resolve(t[name] || (String(name).startsWith('get') ? [] : null));
+        return Promise.resolve(typeof t[name] === 'function' ? t[name]() : (t[name] || (String(name).startsWith('get') ? [] : null)));
       } },
       event: { listen: () => Promise.resolve(() => {}) },
       window: { getCurrentWindow: () => ({ minimize(){}, toggleMaximize(){}, close(){}, onCloseRequested(){} }) },
