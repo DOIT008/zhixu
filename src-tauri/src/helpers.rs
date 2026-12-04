@@ -61,9 +61,21 @@ fn gh_request(method: &str, api_path: &str, token: &str, body: Option<&Value>) -
 
 fn gh_config(cfg: &Value) -> Result<Value, String> {
     let ws = current_workspace(cfg).unwrap_or_default();
-    let gh = cfg.get("githubByWorkspace").and_then(|v| v.get(&ws))
-        .or_else(|| cfg.get("github")).cloned();
-    gh.ok_or_else(|| "尚未配置 GitHub 发布参数。".into())
+    let by_ws = cfg.get("githubByWorkspace").and_then(Value::as_object);
+    // 优先取当前文件夹（工作区）专属的仓库配置。
+    if let Some(gh) = by_ws.and_then(|m| m.get(&ws)) {
+        return Ok(gh.clone());
+    }
+    // 只有当没有任何按文件夹配置时才回退到全局 github（兼容老版本单仓库配置）。
+    // 若已有按文件夹配置、但当前文件夹没有对应键，绝不能回退——否则会把当前文件夹
+    // 的发布指向别的文件夹的仓库，把那个仓库的文件全误报成"删除"。
+    let has_per_workspace = by_ws.map(|m| !m.is_empty()).unwrap_or(false);
+    if !has_per_workspace {
+        if let Some(gh) = cfg.get("github") {
+            return Ok(gh.clone());
+        }
+    }
+    Err("当前文件夹尚未配置 GitHub 仓库，请在设置里为这个文件夹单独配置。".into())
 }
 
 fn gh_field<'a>(gh: &'a Value, key: &str) -> &'a str {
@@ -501,6 +513,52 @@ fn build_line_diff(old_text: &str, new_text: &str, context: usize) -> Value {
     json!({ "lines": lines, "additions": additions, "deletions": deletions, "truncated": false })
 }
 
+// 合并本地/远程文件清单，产出变更列表。
+// 关键：遍历 local_md 时必须用不可变借用（&），不能 remove 消费——
+// 后面判断"远程有、本地无"还依赖 local_md.contains_key，消费掉会把所有远程 md 误报为删除。
+fn merge_changes(
+    local_md: &HashMap<String, Value>,
+    local_extra: Vec<Value>,
+    local_assets: Vec<Value>,
+    remote_files: &HashMap<String, String>,
+    prefix: &str,
+) -> Vec<Value> {
+    let mut changes: Vec<Value> = Vec::new();
+    for (rp, item) in local_md {
+        let mut item = item.clone();
+        match remote_files.get(rp) {
+            None => { item["status"] = json!("added"); changes.push(item); }
+            Some(sha) if sha != item.get("localSha").and_then(Value::as_str).unwrap_or("") => {
+                item["status"] = json!("modified"); item["remoteSha"] = json!(sha); changes.push(item);
+            }
+            _ => {}
+        }
+    }
+    changes.extend(local_extra);
+    changes.extend(local_assets);
+    // 远程有、本地无 → 删除
+    for (rp, sha) in remote_files {
+        if !is_markdown(rp) || !rp.to_ascii_lowercase().ends_with(".md") { continue; }
+        if prefix.is_empty() || rp == prefix || rp.starts_with(&format!("{}/", prefix)) {
+            if local_md.contains_key(rp) { continue; }
+            let relative = if !prefix.is_empty() && rp.starts_with(&format!("{}/", prefix)) { rp[prefix.len()+1..].to_string() } else { rp.clone() };
+            changes.push(json!({
+                "repoPath": rp, "relative": relative,
+                "name": Path::new(rp).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                "filePath": Value::Null, "status": "deleted", "localSha": Value::Null,
+                "remoteSha": sha, "size": 0
+            }));
+        }
+    }
+    let rank = |s: &str| match s { "modified" => 0, "added" => 1, _ => 2 };
+    changes.sort_by(|a, b| {
+        let ra = rank(a.get("status").and_then(Value::as_str).unwrap_or(""));
+        let rb = rank(b.get("status").and_then(Value::as_str).unwrap_or(""));
+        ra.cmp(&rb).then_with(|| a.get("repoPath").and_then(Value::as_str).unwrap_or("").cmp(b.get("repoPath").and_then(Value::as_str).unwrap_or("")))
+    });
+    changes
+}
+
 // 发布前扫描变更
 pub fn scan_changes(cfg: &Value, sync_sidebar: bool) -> Result<Value, String> {
     let gh = gh_config(cfg)?;
@@ -589,40 +647,7 @@ pub fn scan_changes(cfg: &Value, sync_sidebar: bool) -> Result<Value, String> {
         }
     }
 
-    let mut changes: Vec<Value> = Vec::new();
-    let local_keys: Vec<String> = local_md.keys().cloned().collect();
-    for rp in local_keys {
-        let mut item = local_md.remove(&rp).unwrap_or_default();
-        match remote_files.get(&rp) {
-            None => { item["status"] = json!("added"); changes.push(item); }
-            Some(sha) if sha != item.get("localSha").and_then(Value::as_str).unwrap_or("") => {
-                item["status"] = json!("modified"); item["remoteSha"] = json!(sha); changes.push(item);
-            }
-            _ => {}
-        }
-    }
-    changes.extend(local_extra);
-    changes.extend(local_assets);
-    // 远程有、本地无 → 删除
-    for (rp, sha) in &remote_files {
-        if !is_markdown(rp) || !rp.to_ascii_lowercase().ends_with(".md") { continue; }
-        if prefix.is_empty() || rp == &prefix || rp.starts_with(&format!("{}/", prefix)) {
-            if local_md.contains_key(rp) { continue; }
-            let relative = if !prefix.is_empty() && rp.starts_with(&format!("{}/", prefix)) { rp[prefix.len()+1..].to_string() } else { rp.clone() };
-            changes.push(json!({
-                "repoPath": rp, "relative": relative,
-                "name": Path::new(rp).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
-                "filePath": Value::Null, "status": "deleted", "localSha": Value::Null,
-                "remoteSha": sha, "size": 0
-            }));
-        }
-    }
-    let rank = |s: &str| match s { "modified" => 0, "added" => 1, _ => 2 };
-    changes.sort_by(|a, b| {
-        let ra = rank(a.get("status").and_then(Value::as_str).unwrap_or(""));
-        let rb = rank(b.get("status").and_then(Value::as_str).unwrap_or(""));
-        ra.cmp(&rb).then_with(|| a.get("repoPath").and_then(Value::as_str).unwrap_or("").cmp(b.get("repoPath").and_then(Value::as_str).unwrap_or("")))
-    });
+    let changes = merge_changes(&local_md, local_extra, local_assets, &remote_files, &prefix);
     let total_local = changes.len();
     Ok(json!({ "branch": branch, "owner": gh_field(&gh, "owner"), "repo": gh_field(&gh, "repo"),
         "prefix": prefix, "changes": changes, "totalLocal": total_local,
@@ -906,4 +931,112 @@ pub fn save_image_data(cfg: &Value, payload: &Value) -> Result<Value, String> {
 
 pub fn write_image_png(cfg: &Value, png: &[u8]) -> Result<Value, String> {
     write_image(cfg, png, ".png")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 回归：不同文件夹（工作区）必须各用各的仓库配置，不能串。
+    #[test]
+    fn gh_config_is_isolated_per_workspace() {
+        let cfg = json!({
+            "lastWorkspace": "C:/ws/a",
+            "githubByWorkspace": {
+                "C:/ws/a": { "owner": "orgA", "repo": "repoA", "token": "t1" },
+                "C:/ws/b": { "owner": "orgB", "repo": "repoB", "token": "t2" }
+            }
+        });
+        let gh = gh_config(&cfg).unwrap();
+        assert_eq!(gh.get("repo").and_then(Value::as_str), Some("repoA"));
+
+        let mut cfg_b = cfg.clone();
+        cfg_b["lastWorkspace"] = json!("C:/ws/b");
+        let gh_b = gh_config(&cfg_b).unwrap();
+        assert_eq!(gh_b.get("repo").and_then(Value::as_str), Some("repoB"));
+    }
+
+    // 回归：切到未配置的文件夹时，不能回退到别的文件夹仓库（会造成误报删除）。
+    #[test]
+    fn gh_config_does_not_leak_repo_to_unconfigured_workspace() {
+        let cfg = json!({
+            "lastWorkspace": "C:/ws/unconfigured",
+            "githubByWorkspace": {
+                "C:/ws/a": { "owner": "orgA", "repo": "repoA" }
+            },
+            "github": { "owner": "old", "repo": "oldGlobalRepo" }
+        });
+        let err = gh_config(&cfg).unwrap_err();
+        assert!(err.contains("尚未配置"), "应提示当前文件夹未配置，而非回退到别的仓库: {}", err);
+    }
+
+    // 老版本单仓库配置（无 githubByWorkspace）仍可回退，保持兼容。
+    #[test]
+    fn gh_config_falls_back_to_legacy_global() {
+        let cfg = json!({
+            "lastWorkspace": "C:/ws/a",
+            "github": { "owner": "old", "repo": "oldGlobalRepo" }
+        });
+        let gh = gh_config(&cfg).unwrap();
+        assert_eq!(gh.get("repo").and_then(Value::as_str), Some("oldGlobalRepo"));
+    }
+
+    // 回归：本地 2 个文件 SHA 与远程一致，另有 1 个远程独有文件。
+    // 修复前 merge_changes 的旧实现用 local_md.remove 遍历，把 map 消费空，
+    // 导致 contains_key 全 false，2 个本地文件被误报为 "deleted"。
+    #[test]
+    fn unchanged_local_files_are_not_reported_as_deleted() {
+        let mut local_md = HashMap::new();
+        local_md.insert("docs/a.md".to_string(), json!({
+            "repoPath": "docs/a.md", "localSha": "sha-a", "status": "unchanged"
+        }));
+        local_md.insert("docs/b.md".to_string(), json!({
+            "repoPath": "docs/b.md", "localSha": "sha-b", "status": "unchanged"
+        }));
+
+        let mut remote = HashMap::new();
+        remote.insert("docs/a.md".to_string(), "sha-a".to_string());
+        remote.insert("docs/b.md".to_string(), "sha-b".to_string());
+        remote.insert("docs/old.md".to_string(), "sha-old".to_string()); // 远程独有 → 真删除
+
+        let changes = merge_changes(&local_md, vec![], vec![], &remote, "docs");
+        let deleted: Vec<&str> = changes.iter()
+            .filter(|c| c.get("status").and_then(Value::as_str) == Some("deleted"))
+            .filter_map(|c| c.get("repoPath").and_then(Value::as_str))
+            .collect();
+
+        assert_eq!(deleted, vec!["docs/old.md"], "只有远程独有文件才应标记为删除");
+        assert_eq!(changes.len(), 1, "本地与远程一致的文件不应出现在变更列表");
+    }
+
+    // 本地改动 + 新增 + 远程删除混合场景，确认三种状态互不串扰。
+    #[test]
+    fn merge_changes_reports_modified_added_and_deleted() {
+        let mut local_md = HashMap::new();
+        local_md.insert("docs/mod.md".to_string(), json!({
+            "repoPath": "docs/mod.md", "localSha": "new-sha", "status": "unchanged"
+        }));
+        local_md.insert("docs/add.md".to_string(), json!({
+            "repoPath": "docs/add.md", "localSha": "add-sha", "status": "unchanged"
+        }));
+        local_md.insert("docs/same.md".to_string(), json!({
+            "repoPath": "docs/same.md", "localSha": "same-sha", "status": "unchanged"
+        }));
+
+        let mut remote = HashMap::new();
+        remote.insert("docs/mod.md".to_string(), "old-sha".to_string());
+        remote.insert("docs/same.md".to_string(), "same-sha".to_string());
+        remote.insert("docs/gone.md".to_string(), "gone-sha".to_string());
+
+        let changes = merge_changes(&local_md, vec![], vec![], &remote, "docs");
+        let status_of = |p: &str| changes.iter()
+            .find(|c| c.get("repoPath").and_then(Value::as_str) == Some(p))
+            .and_then(|c| c.get("status").and_then(Value::as_str));
+
+        assert_eq!(status_of("docs/mod.md"), Some("modified"));
+        assert_eq!(status_of("docs/add.md"), Some("added"));
+        assert_eq!(status_of("docs/gone.md"), Some("deleted"));
+        assert_eq!(status_of("docs/same.md"), None, "SHA 一致的文件不应出现在变更列表");
+        assert_eq!(changes.len(), 3);
+    }
 }
