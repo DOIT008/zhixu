@@ -1,9 +1,7 @@
 pub mod helpers;
 
-use base64::Engine as _;
 use serde_json::{json, Value};
-use sha1::{Digest as _, Sha1};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::fs;
 use std::fs::OpenOptions;
 use std::os::windows::process::CommandExt;
@@ -163,7 +161,9 @@ pub(crate) fn allowed_path(path: &str, cfg: &Value, state: &AppState) -> Result<
     if let Ok(granted) = state.granted.lock() {
         roots.extend(granted.iter().cloned());
     }
-    if roots.iter().any(|root| target.starts_with(root)) {
+    // 用组件级比较替代字符串 starts_with，避免 C:\ws-evil 绕过 C:\ws 的前缀边界漏洞。
+    // strip_prefix 只在路径组件完全匹配时才成功，且 root 本身也视为合法。
+    if roots.iter().any(|root| target == *root || target.strip_prefix(root).is_ok()) {
         Ok(target)
     } else {
         Err("访问被拒绝：目标路径不在工作区或已打开的文件目录内。".into())
@@ -310,13 +310,6 @@ pub(crate) fn arg_str(args: &[Value], index: usize) -> String {
 
 #[tauri::command]
 fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: AppHandle) -> Result<Value, String> {
-    // 临时探针：记录每个 IPC 调用，用于验证前端是否真的连到了这个后端。
-    {
-        use std::io::Write;
-        if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(app_data().join("diag.log")) {
-            let _ = writeln!(f, "IPC {}", name);
-        }
-    }
     let mut cfg = read_config();
 
     match name.as_str() {
@@ -716,16 +709,38 @@ fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: App
             #[cfg(windows)]
             {
                 let ws = current_workspace(&cfg).unwrap_or_default();
-                let output = std::process::Command::new("git")
+                let mut child = std::process::Command::new("git")
                     .arg("pull")
                     .current_dir(ws)
+                    .env("GIT_TERMINAL_PROMPT", "0") // 认证失败立即返回，不弹交互提示
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::piped())
                     .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
-                    .output()
+                    .spawn()
                     .map_err(|e| e.to_string())?;
-                if !output.status.success() {
-                    return Err(String::from_utf8_lossy(&output.stderr).to_string());
+                // 超时保护：网络卡住时终止进程，避免 IPC 永久挂起。
+                // try_wait 轮询不阻塞主线程；wait_with_output 会复用已缓存的退出状态。
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+                loop {
+                    match child.try_wait() {
+                        Ok(Some(_)) => {
+                            let output = child.wait_with_output().map_err(|e| e.to_string())?;
+                            if !output.status.success() {
+                                return Err(String::from_utf8_lossy(&output.stderr).to_string());
+                            }
+                            return Ok(json!({ "ok": true }));
+                        }
+                        Ok(None) if std::time::Instant::now() < deadline => {
+                            std::thread::sleep(std::time::Duration::from_millis(100));
+                        }
+                        Ok(None) => {
+                            let _ = child.kill();
+                            let _ = child.wait();
+                            return Err("git pull 超时（30 秒），已取消。请检查网络或代理设置。".into());
+                        }
+                        Err(e) => return Err(e.to_string()),
+                    }
                 }
-                return Ok(json!({ "ok": true }));
             }
             #[allow(unreachable_code)]
             Ok(json!({ "ok": false }))

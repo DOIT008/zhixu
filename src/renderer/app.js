@@ -1,7 +1,6 @@
 'use strict';
 
 (function () {
-  document.title = '知序 · app.js 已加载';
   const api = window.mdStudio;
   const $ = (id) => document.getElementById(id);
 

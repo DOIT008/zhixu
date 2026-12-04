@@ -1,13 +1,11 @@
 // 知序 Tauri 版：从 Electron 主进程迁移的扩展能力
-use crate::{app_data, arg, arg_str, build_tree, current_workspace, is_markdown, normalize, relative_string, read_config};
+use crate::{app_data, build_tree, current_workspace, is_markdown, normalize, relative_string};
 use base64::Engine as _;
 use serde_json::{json, Map, Value};
 use sha1::{Digest as _, Sha1};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager};
-use tauri_plugin_dialog::DialogExt;
 
 const API_HOST: &str = "https://api.github.com";
 
@@ -42,7 +40,7 @@ fn gh_request(method: &str, api_path: &str, token: &str, body: Option<&Value>) -
         .set("X-GitHub-Api-Version", "2022-11-28")
         .set("Authorization", &format!("Bearer {}", token));
     let payload = body.map(|b| serde_json::to_string(b).unwrap_or_default());
-    if let Some(ref p) = payload { req = req.set("Content-Type", "application/json"); }
+    if payload.is_some() { req = req.set("Content-Type", "application/json"); }
 
     let (status, text) = match req.send_string(payload.as_deref().unwrap_or("")) {
         Ok(resp) => (resp.status(), resp.into_string().unwrap_or_default()),
@@ -726,8 +724,7 @@ pub fn publish_file(cfg: &Value, file_path: &str, content: &str) -> Result<Value
 pub fn publish_batch(cfg: &Value, selections: &[Value]) -> Result<Value, String> {
     let gh = gh_config(cfg)?;
     validate_gh(&gh)?;
-    let ws = current_workspace(cfg).ok_or_else(|| "当前没有工作区，无法发布。".to_string())?;
-    let root = normalize(&ws);
+    let _ws = current_workspace(cfg).ok_or_else(|| "当前没有工作区，无法发布。".to_string())?;
     if selections.is_empty() { return Err("没有选中要发布的文件。".into()); }
     let branch = if gh_field(&gh, "branch").is_empty() { "main" } else { gh_field(&gh, "branch") };
     let prefix = normalize_prefix(gh_field(&gh, "pathPrefix"));
@@ -793,7 +790,7 @@ pub fn publish_batch(cfg: &Value, selections: &[Value]) -> Result<Value, String>
     let (_, commit_res) = gh_request("POST", &format!("/repos/{}/{}/git/commits", owner, repo), token, Some(&commit_payload))?;
     let new_commit = commit_res.get("sha").and_then(Value::as_str).unwrap_or("").to_string();
 
-    if let Some(ref old) = base_commit {
+    if base_commit.is_some() {
         gh_request("PATCH", &format!("/repos/{}/{}/git/refs/heads/{}", owner, repo, encode_path(branch)), token,
             Some(&json!({ "sha": new_commit, "force": false })))?;
     } else {
@@ -880,7 +877,7 @@ fn write_image(cfg: &Value, bytes: &[u8], ext: &str) -> Result<Value, String> {
     Ok(json!({ "path": target.to_string_lossy(), "relative": relative_string(&target, &root), "size": bytes.len() }))
 }
 
-pub fn import_image_file(cfg: &Value, _state: &tauri::State<'_, crate::AppState>, source: &str) -> Result<Value, String> {
+pub(crate) fn import_image_file(cfg: &Value, _state: &tauri::State<'_, crate::AppState>, source: &str) -> Result<Value, String> {
     let src = PathBuf::from(source);
     if !src.is_file() { return Err("图片文件不存在。".into()); }
     let bytes = fs::read(&src).map_err(|e| e.to_string())?;
