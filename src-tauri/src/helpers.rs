@@ -245,8 +245,8 @@ pub fn check_links(cfg: &Value) -> Result<Value, String> {
             if line.trim_start().starts_with("```") { in_fence = !in_fence; continue; }
             if in_fence { continue; }
             for target in extract_links(line) {
-                let raw = target.trim().split_whitespace().next().unwrap_or("").trim_matches(|c| c == '<' || c == '>');
-                if raw.is_empty() || skip(raw) { continue; }
+                let raw = parse_link_target(&target);
+                if raw.is_empty() || skip(&raw) { continue; }
                 let clean = raw.split('#').next().unwrap_or("").split('?').next().unwrap_or("");
                 if clean.is_empty() { continue; }
                 let candidates = link_candidates(&root, file, clean);
@@ -288,6 +288,20 @@ fn extract_links(line: &str) -> Vec<String> {
         } else { i += 1; }
     }
     out
+}
+
+// 从 markdown 链接目标里提取真实路径。
+// VitePress 允许目标含空格并用尖括号包裹，如 `](</01-基础入门/01 · 三件套>)`，
+// 此时不能按空白切分（会把中文标题截断），要优先取 <...> 整体。
+// 无尖括号时才按空白切分，去掉可选的 "标题"。
+fn parse_link_target(raw: &str) -> String {
+    let t = raw.trim();
+    if t.starts_with('<') {
+        if let Some(end) = t.find('>') {
+            return t[1..end].trim().to_string();
+        }
+    }
+    t.split_whitespace().next().unwrap_or("").to_string()
 }
 
 fn link_candidates(root: &Path, source: &Path, target: &str) -> Vec<PathBuf> {
@@ -648,7 +662,9 @@ pub fn scan_changes(cfg: &Value, sync_sidebar: bool) -> Result<Value, String> {
     }
 
     let changes = merge_changes(&local_md, local_extra, local_assets, &remote_files, &prefix);
-    let total_local = changes.len();
+    // totalLocal 表示本地实际扫描到的文件数（供 UI 显示"共扫描 N 个本地"），
+    // 不是变更条数——无变更时 changes 为 0，但本地文件显然不是 0。
+    let total_local = paths.len();
     Ok(json!({ "branch": branch, "owner": gh_field(&gh, "owner"), "repo": gh_field(&gh, "repo"),
         "prefix": prefix, "changes": changes, "totalLocal": total_local,
         "totalRemote": remote_files.len(), "truncated": truncated }))
@@ -979,6 +995,23 @@ mod tests {
         });
         let gh = gh_config(&cfg).unwrap();
         assert_eq!(gh.get("repo").and_then(Value::as_str), Some("oldGlobalRepo"));
+    }
+
+    // 回归：VitePress 尖括号链接含空格/中文，不能被 split_whitespace 截断。
+    #[test]
+    fn parse_link_target_keeps_spaces_inside_angle_brackets() {
+        assert_eq!(
+            parse_link_target("</01-基础入门/01 · Three.js 是个啥>"),
+            "/01-基础入门/01 · Three.js 是个啥"
+        );
+        // 尖括号路径 + 括号外标题
+        assert_eq!(
+            parse_link_target("<02-核心概念/05 · 几何体与材质> \"点这里\""),
+            "02-核心概念/05 · 几何体与材质"
+        );
+        // 无尖括号时按空白切分，取路径部分
+        assert_eq!(parse_link_target("foo/bar.md 说明文字"), "foo/bar.md");
+        assert_eq!(parse_link_target("  plain.md  "), "plain.md");
     }
 
     // 回归：本地 2 个文件 SHA 与远程一致，另有 1 个远程独有文件。
