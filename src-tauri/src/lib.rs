@@ -308,6 +308,19 @@ pub(crate) fn arg_str(args: &[Value], index: usize) -> String {
     arg(args, index).as_str().unwrap_or("").to_string()
 }
 
+// 把用户通过系统对话框明确选择的路径加入白名单。
+// 新建/另存为保存到工作区外的目录时，若不经此授权，allowed_path 会拒绝写入。
+pub(crate) fn grant_path(state: &AppState, path: &str) {
+    if path.is_empty() { return; }
+    let raw = normalize(path);
+    let parent = if raw.is_dir() { raw } else { raw.parent().map(Path::to_path_buf).unwrap_or(raw) };
+    if let Ok(mut granted) = state.granted.lock() {
+        if !granted.contains(&parent) {
+            granted.push(parent);
+        }
+    }
+}
+
 #[tauri::command]
 fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: AppHandle) -> Result<Value, String> {
     let mut cfg = read_config();
@@ -388,13 +401,7 @@ fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: App
             Ok(json!(true))
         }
         "grantPath" => {
-            let path = normalize(&arg_str(&args, 0));
-            let parent = if path.is_dir() { path } else { path.parent().map(Path::to_path_buf).unwrap_or(path) };
-            if let Ok(mut granted) = state.granted.lock() {
-                if !granted.contains(&parent) {
-                    granted.push(parent);
-                }
-            }
+            grant_path(&state, &arg_str(&args, 0));
             Ok(json!(true))
         }
         "openWorkspace" => {
@@ -428,13 +435,28 @@ fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: App
             let default = arg_str(&args, 0);
             let mut dlg = app.dialog().file().set_title("选择保存目录");
             if !default.is_empty() { dlg = dlg.set_directory(default); }
-            Ok(dlg.blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| json!(p.to_string_lossy())).unwrap_or(Value::Null))
+            let picked = dlg.blocking_pick_folder().and_then(|p| p.into_path().ok());
+            match picked {
+                Some(p) => {
+                    // 用户经系统对话框明确选择 → 视作授权，允许随后 createFile/writeFile 写入。
+                    grant_path(&state, &p.to_string_lossy());
+                    Ok(json!(p.to_string_lossy()))
+                }
+                None => Ok(Value::Null),
+            }
         }
         "saveAsDialog" => {
             let default = arg_str(&args, 0);
             let mut dlg = app.dialog().file().set_title("另存为").add_filter("Markdown", &["md"]);
             if !default.is_empty() { dlg = dlg.set_directory(default); }
-            Ok(dlg.blocking_save_file().and_then(|p| p.into_path().ok()).map(|p| json!(p.to_string_lossy())).unwrap_or(Value::Null))
+            let picked = dlg.blocking_save_file().and_then(|p| p.into_path().ok());
+            match picked {
+                Some(p) => {
+                    grant_path(&state, &p.to_string_lossy());
+                    Ok(json!(p.to_string_lossy()))
+                }
+                None => Ok(Value::Null),
+            }
         }
         "chooseImage" => {
             let picked = app.dialog().file().set_title("选择要插入的图片")
@@ -862,6 +884,35 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while building tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 回归：新建文件保存到工作区外的目录时，经 chooseSaveDir 授权后应可访问。
+    #[test]
+    fn granted_directory_allows_external_path() {
+        let cfg = json!({ "lastWorkspace": "C:/ws" });
+        let state = AppState::default();
+        let external = "C:/other/new-note.md";
+
+        // 未授权 → 拒绝
+        assert!(allowed_path(external, &cfg, &state).is_err());
+
+        // 用户经对话框选择该目录 → 授权后可访问
+        grant_path(&state, "C:/other/new-note.md");
+        assert!(allowed_path(external, &cfg, &state).is_ok());
+    }
+
+    // 前缀边界：C:/ws-evil 不能借 C:/ws 之名绕过；授权路径也不能被前缀蒙混。
+    #[test]
+    fn allowed_path_rejects_prefix_siblings() {
+        let cfg = json!({ "lastWorkspace": "C:/ws" });
+        let state = AppState::default();
+        assert!(allowed_path("C:/ws-evil/secret.md", &cfg, &state).is_err());
+        assert!(allowed_path("C:/ws/note.md", &cfg, &state).is_ok());
+    }
 }
 
 
