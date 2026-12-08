@@ -274,7 +274,41 @@ pub(crate) fn save_record(kind: &str, record: Value) -> Result<Value, String> {
     let path = dir.join(format!("{}.json", id));
     fs::write(&path, serde_json::to_string_pretty(&record).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
+    // 版本历史按配置上限清理（每个文档各自计数），防止无限增长占满磁盘。
+    // 清理失败不影响保存主流程，静默跳过。
+    if kind == "history" {
+        let limit = read_config()
+            .get("editor").and_then(|e| e.get("snapshotLimit"))
+            .and_then(Value::as_u64)
+            .filter(|&n| n >= 1)
+            .unwrap_or(40) as usize;
+        prune_history(&dir, limit);
+    }
     Ok(json!({ "id": id, "filePath": path.to_string_lossy() }))
+}
+
+// 按 filePath 分组，每组只保留最近 limit 个快照，其余删除。
+fn prune_history(dir: &Path, limit: usize) {
+    let mut groups: std::collections::HashMap<String, Vec<(u64, PathBuf)>> = std::collections::HashMap::new();
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.extension().and_then(|e| e.to_str()) != Some("json") { continue; }
+            let Ok(text) = fs::read_to_string(&p) else { continue; };
+            let Ok(value) = serde_json::from_str::<Value>(&text) else { continue; };
+            let fp = value.get("filePath").and_then(Value::as_str).unwrap_or("").to_string();
+            let stamp = value.get("savedAt").or_else(|| value.get("createdAt"))
+                .and_then(Value::as_u64).unwrap_or(0);
+            groups.entry(fp).or_default().push((stamp, p));
+        }
+    }
+    for (_, mut items) in groups {
+        if items.len() <= limit { continue; }
+        items.sort_by(|a, b| b.0.cmp(&a.0)); // 时间新 → 旧
+        for (_, path) in items.into_iter().skip(limit) {
+            let _ = fs::remove_file(path);
+        }
+    }
 }
 
 fn list_records(kind: &str) -> Vec<Value> {
@@ -912,6 +946,44 @@ mod tests {
         let state = AppState::default();
         assert!(allowed_path("C:/ws-evil/secret.md", &cfg, &state).is_err());
         assert!(allowed_path("C:/ws/note.md", &cfg, &state).is_ok());
+    }
+
+    // 快照上限：按 filePath 分组，每组只保留最近 limit 个，且不影响其他文档。
+    #[test]
+    fn prune_history_keeps_newest_per_file() {
+        let tmp = std::env::temp_dir().join(format!("zhixu-prune-test-{}", uid()));
+        fs::create_dir_all(&tmp).unwrap();
+        let write = |name: &str, fp: &str, stamp: u64| {
+            fs::write(tmp.join(format!("{}.json", name)),
+                serde_json::to_string(&json!({ "filePath": fp, "createdAt": stamp, "content": "x" })).unwrap()).unwrap();
+        };
+        // a.md 有 4 个快照，b.md 有 2 个
+        for i in 0..4 { write(&format!("a{}", i), "C:/ws/a.md", 100 + i); }
+        for i in 0..2 { write(&format!("b{}", i), "C:/ws/b.md", 200 + i); }
+
+        prune_history(&tmp, 2);
+
+        let count = |fp: &str| -> usize {
+            fs::read_dir(&tmp).unwrap().flatten().filter(|e| {
+                fs::read_to_string(e.path()).ok()
+                    .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                    .and_then(|v| v.get("filePath").and_then(Value::as_str).map(|s| s == fp).or(Some(false)))
+                    .unwrap_or(false)
+            }).count()
+        };
+        assert_eq!(count("C:/ws/a.md"), 2, "a.md 应只保留最近 2 个快照");
+        assert_eq!(count("C:/ws/b.md"), 2, "b.md 未超限应全部保留");
+        // 保留的应是时间戳最新的两个（stamp=102,103）
+        let kept_stamps: Vec<u64> = fs::read_dir(&tmp).unwrap().flatten().filter_map(|e| {
+            let v: Value = serde_json::from_str(&fs::read_to_string(e.path()).ok()?).ok()?;
+            if v.get("filePath").and_then(Value::as_str) == Some("C:/ws/a.md") {
+                Some(v.get("createdAt").and_then(Value::as_u64).unwrap_or(0))
+            } else { None }
+        }).collect();
+        assert!(kept_stamps.contains(&102) && kept_stamps.contains(&103), "应保留最新快照，实际 {:?}", kept_stamps);
+        assert!(!kept_stamps.contains(&100) && !kept_stamps.contains(&101), "应删除最旧快照");
+
+        fs::remove_dir_all(&tmp).unwrap();
     }
 }
 

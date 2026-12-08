@@ -414,6 +414,13 @@
       .replace(/^Error:\s*/, '');
   }
 
+  // 构建触发是提交之后的附加动作。dispatch 失败时代码已推送成功，
+  // 不能让用户以为“发布失败”去重复点击（会造成重复 commit）。
+  function dispatchNote(result) {
+    if (!result || result.dispatchOk === undefined || result.dispatchOk === true) return '';
+    return `（代码已推送，但构建触发失败：${cleanError(result.dispatchError || '未知错误')}，请在设置里检查 workflow 配置）`;
+  }
+
   // 源码语法着色：只给 Markdown / VitePress 标记加 class，正文保持主色，降低阅读干扰
   function highlightMarkdownSource(source) {
     const lines = String(source || '').split('\n');
@@ -2980,6 +2987,30 @@
     tab.lastSavedAt = new Date();
   }
 
+  // 写盘是异步的：await 期间用户可能继续打字或切换标签。
+  // 磁盘上落盘的是 savingContent；只有目标标签“当前内容仍等于已写入内容”才算真正保存完成。
+  // 若内容已前进，必须保留 dirty，否则新内容会被误标为已保存、关窗不提示而丢失。
+  // 若标签已切走，只更新原标签自身状态，绝不触碰当前活动标签的 dirty（它属于另一个文件）。
+  function finalizeSaveState(savingTab, savingPath, savingContent) {
+    const stillSameTab = state.currentFile === savingPath && activeTab() === savingTab;
+    const currentContent = stillSameTab
+      ? editor.value
+      : (savingTab ? savingTab.content : savingContent);
+    const noNewEdit = currentContent === savingContent;
+    if (savingTab) {
+      savingTab.path = savingPath;
+      savingTab.name = basename(savingPath);
+      savingTab.lastSavedAt = new Date();
+      savingTab.content = noNewEdit ? savingContent : currentContent;
+      savingTab.dirty = !noNewEdit;
+    }
+    if (stillSameTab) {
+      state.dirty = !noNewEdit;
+      state.lastSavedAt = new Date();
+    }
+    return noNewEdit;
+  }
+
   // 为保存的内容创建本地快照（静默失败，不影响主保存流程）
   function createSnapshot(filePath, content, label) {
     if (!filePath) return Promise.resolve(null);
@@ -3141,13 +3172,12 @@
   async function saveFile(options = {}) {
     if (!state.currentFile) return saveAs(options);
     const savingPath = state.currentFile;
+    const savingTab = activeTab();
     const savingContent = editor.value;
     try {
       await api.writeFile(savingPath, savingContent);
       api.deleteDraftByPath(savingPath).catch(() => {});
-      state.dirty = false;
-      state.lastSavedAt = new Date();
-      markTabSaved(activeTab(), savingPath, savingContent);
+      finalizeSaveState(savingTab, savingPath, savingContent);
       createSnapshot(savingPath, savingContent, options.auto ? '自动保存' : '手动保存');
       updateStatus();
       renderPreview();
@@ -3169,15 +3199,15 @@
   }
 
   async function saveAs(options = {}) {
+    const savingTab = activeTab();
     try {
       const filePath = await api.saveAsDialog(state.currentFile);
       if (!filePath) return false;
-      await api.writeFile(filePath, editor.value);
+      const savingContent = editor.value;
+      await api.writeFile(filePath, savingContent);
       state.currentFile = filePath;
-      state.dirty = false;
-      state.lastSavedAt = new Date();
-      markTabSaved(activeTab(), filePath, editor.value);
-      createSnapshot(filePath, editor.value, '另存为');
+      finalizeSaveState(savingTab, filePath, savingContent);
+      createSnapshot(filePath, savingContent, '另存为');
       recordRecent(filePath);
       persistSession();
       updateStatus();
@@ -3244,13 +3274,15 @@
         }
         const result = await api.publishBatch(selected.map(toBatchSelection));
         setPublishStatus('ok', '已发布');
-        toastWithAction(`已发布 ${result.count} 个文件，构建已启动`, '打开线上 →', openPublishedSite, 'success');
-        log(`自动发布成功：${result.count} 个文件（含站点目录同步）。提交：${result.commitUrl || result.commitSha}`, 'success');
+        const note = dispatchNote(result);
+        toastWithAction(`已发布 ${result.count} 个文件${note ? `，${note}` : '，构建已启动'}`, '打开线上 →', openPublishedSite, note ? 'warning' : 'success');
+        log(`自动发布成功：${result.count} 个文件（含站点目录同步）。提交：${result.commitUrl || result.commitSha}${note}`, 'success');
       } else {
         const result = await api.publish(state.currentFile, editor.value);
         setPublishStatus('ok', '已发布');
-        toast('发布成功，构建已启动 🚀', 'success');
-        log(`发布成功：${result.repoPath || basename(state.currentFile)}`, 'success');
+        const note = dispatchNote(result);
+        toast(`发布成功${note ? `，${note}` : '，构建已启动 🚀'}`, note ? 'warning' : 'success');
+        log(`发布成功：${result.repoPath || basename(state.currentFile)}${note}`, 'success');
         if (result.commitUrl) log(`提交地址：${result.commitUrl}`);
       }
       scheduleScanPublishMarks(400);
@@ -3606,8 +3638,9 @@
       })));
       $('publishModal').classList.remove('open');
       setPublishStatus('ok', '已发布');
-      toastWithAction(`已发布 ${result.count} 个文件，构建已触发`, '打开线上 →', openPublishedSite, 'success');
-      log(`批量发布成功：${result.count} 个文件。提交：${result.commitUrl || result.commitSha}`, 'success');
+      const note = dispatchNote(result);
+      toastWithAction(`已发布 ${result.count} 个文件${note ? `，${note}` : '，构建已触发'}`, '打开线上 →', openPublishedSite, note ? 'warning' : 'success');
+      log(`批量发布成功：${result.count} 个文件。提交：${result.commitUrl || result.commitSha}${note}`, 'success');
       scheduleScanPublishMarks(400);
     } catch (err) {
       setPublishStatus('error', '发布失败');

@@ -718,6 +718,21 @@ pub fn get_publish_diff(cfg: &Value, change: &Value) -> Result<Value, String> {
 }
 
 // 单文件发布
+// 提交成功后触发 workflow。dispatch 失败不应推翻已经成功的提交——
+// 否则前端显示“发布失败”，用户重复点击会造成重复 commit。
+// 返回 (dispatchStatus, dispatchOk, dispatchError)，始终走 Ok 路径。
+fn trigger_workflow(gh: &Value, branch: &str, token: &str) -> (Value, bool, Option<String>) {
+    let workflow = gh_field(gh, "workflow");
+    if workflow.is_empty() { return (Value::Null, true, None); }
+    let wf_api = format!("/repos/{}/{}/actions/workflows/{}/dispatches",
+        encode_path(gh_field(gh, "owner")), encode_path(gh_field(gh, "repo")), encode_path(workflow));
+    let ref_name = if gh_field(gh, "workflowRef").is_empty() { branch } else { gh_field(gh, "workflowRef") };
+    match gh_request("POST", &wf_api, token, Some(&json!({ "ref": ref_name }))) {
+        Ok((status, _)) => (json!(status), true, None),
+        Err(e) => (Value::Null, false, Some(e)),
+    }
+}
+
 pub fn publish_file(cfg: &Value, file_path: &str, content: &str) -> Result<Value, String> {
     let gh = gh_config(cfg)?;
     validate_gh(&gh)?;
@@ -749,16 +764,10 @@ pub fn publish_file(cfg: &Value, file_path: &str, content: &str) -> Result<Value
     let (put_status, put_data) = gh_request("PUT", &api, token, Some(&body))?;
     let commit_url = put_data.get("content").and_then(|c| c.get("html_url")).and_then(Value::as_str).unwrap_or("").to_string();
 
-    let workflow = gh_field(&gh, "workflow");
-    let mut dispatch_status = Value::Null;
-    if !workflow.is_empty() {
-        let wf_api = format!("/repos/{}/{}/actions/workflows/{}/dispatches",
-            encode_path(gh_field(&gh, "owner")), encode_path(gh_field(&gh, "repo")), encode_path(workflow));
-        let ref_name = if gh_field(&gh, "workflowRef").is_empty() { branch } else { gh_field(&gh, "workflowRef") };
-        let (status, _) = gh_request("POST", &wf_api, token, Some(&json!({ "ref": ref_name })))?;
-        dispatch_status = json!(status);
-    }
-    Ok(json!({ "repoPath": repo_path, "commitUrl": commit_url, "commitStatus": put_status, "dispatchStatus": dispatch_status }))
+    let (dispatch_status, dispatch_ok, dispatch_error) = trigger_workflow(&gh, branch, token);
+    Ok(json!({ "repoPath": repo_path, "commitUrl": commit_url, "commitStatus": put_status,
+        "dispatchStatus": dispatch_status, "dispatchOk": dispatch_ok,
+        "dispatchError": dispatch_error.map(|e| json!(e)).unwrap_or(Value::Null) }))
 }
 
 // 批量发布（Git Data API，一次 commit）
@@ -839,17 +848,11 @@ pub fn publish_batch(cfg: &Value, selections: &[Value]) -> Result<Value, String>
             Some(&json!({ "ref": format!("refs/heads/{}", branch), "sha": new_commit })))?;
     }
 
-    let workflow = gh_field(&gh, "workflow");
-    let mut dispatch_status = Value::Null;
-    if !workflow.is_empty() {
-        let wf_api = format!("/repos/{}/{}/actions/workflows/{}/dispatches", owner, repo, encode_path(workflow));
-        let ref_name = if gh_field(&gh, "workflowRef").is_empty() { branch } else { gh_field(&gh, "workflowRef") };
-        let (status, _) = gh_request("POST", &wf_api, token, Some(&json!({ "ref": ref_name })))?;
-        dispatch_status = json!(status);
-    }
+    let (dispatch_status, dispatch_ok, dispatch_error) = trigger_workflow(&gh, branch, token);
     Ok(json!({ "commitSha": new_commit,
         "commitUrl": format!("https://github.com/{}/{}/commit/{}", gh_field(&gh, "owner"), gh_field(&gh, "repo"), new_commit),
-        "count": selections.len(), "dispatchStatus": dispatch_status }))
+        "count": selections.len(), "dispatchStatus": dispatch_status,
+        "dispatchOk": dispatch_ok, "dispatchError": dispatch_error.map(|e| json!(e)).unwrap_or(Value::Null) }))
 }
 
 // 撤销变更（本地恢复为线上版本）
