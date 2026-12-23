@@ -788,9 +788,9 @@
     state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
     applyTheme();
     saveEditorConfig({ theme: state.theme });
-    const message = state.theme === 'dark' ? '晚安模式，已切到暗色 🌙'
-      : state.theme === 'sepia' ? '护眼模式，已切到绿柔纸面 🌿'
-      : '早安模式，已切到亮色 ☀️';
+    const message = state.theme === 'dark' ? '已切换到暗色主题'
+      : state.theme === 'sepia' ? '已切换到护眼纸面'
+      : '已切换到亮色主题';
     toast(message, 'success');
   }
 
@@ -805,8 +805,7 @@
   function setPublishStatus(level, text) {
     state.publish = { level, text };
     const dot = level === 'ok' ? 'ok' : level === 'busy' ? 'busy' : level === 'error' ? 'error' : '';
-    const face = level === 'ok' ? '🌿' : level === 'busy' ? '🔄' : level === 'error' ? '⚠️' : '📤';
-    $('statusPublish').innerHTML = `<span class="status-dot ${dot}"></span><span class="status-emoji">${face}</span>${escapeHtml(text)}`;
+    $('statusPublish').innerHTML = `<span class="status-dot ${dot}"></span>${escapeHtml(text)}`;
   }
 
   function formatSavedTime(date) {
@@ -1420,7 +1419,7 @@
     if (!box) return;
     const headings = window.MarkdownRender.getHeadings(editor.value);
     if (!headings.length) {
-      box.innerHTML = '<div class="outline-empty"><span class="empty-emoji">🗺️</span>还没有标题呢<br>用 # 到 ###### 写一行<br>目录就长出来了</div>';
+      box.innerHTML = '<div class="outline-empty"><span class="empty-icon-wrap"><svg class="icon"><use href="#i-log"></use></svg></span><strong>还没有标题</strong><p>用 # 到 ###### 写一行，目录会自动出现在这里</p></div>';
       return;
     }
     const frag = document.createDocumentFragment();
@@ -1873,7 +1872,7 @@
       updateFoldAllButton();
       tree.innerHTML = '';
       if (!state.tree.length) {
-        tree.innerHTML = '<div class="tree-empty">未选择工作区，或工作区为空。<br>点击右上角文件夹图标，或从菜单选择工作区。</div>';
+        tree.innerHTML = '<div class="tree-empty"><span class="empty-icon-wrap"><svg class="icon"><use href="#i-folder-search"></use></svg></span><strong>没有可显示的文档</strong><p>选择一个工作区，或往当前目录放入 Markdown 文件</p><button type="button" class="empty-action" id="emptyChooseWorkspace">选择工作区</button></div>';
         return;
       }
       renderTreeNodes(state.tree, tree, 0);
@@ -2434,7 +2433,7 @@
       return;
     }
     if (!state.workspace) {
-      toast('先选一个工作区文件夹吧 📁', 'error');
+      toast('先选择一个工作区文件夹', 'error');
       return;
     }
     const parentDir = target
@@ -3116,7 +3115,7 @@
     const list = $('historyList');
     if (!state.currentFile) {
       $('historyDesc').textContent = '当前没有已保存的文件，保存后即可生成版本历史。';
-      list.innerHTML = '<div class="history-empty"><span class="empty-emoji">🕰️</span>还没有历史记录<br>先保存一次，时光机就启动啦</div>';
+      list.innerHTML = '<div class="history-empty"><span class="empty-icon-wrap"><svg class="icon"><use href="#i-refresh"></use></svg></span><strong>还没有历史记录</strong><p>保存文档后，这里会自动记录每次快照</p></div>';
       return;
     }
     $('historyDesc').textContent = `「${basename(state.currentFile)}」的本地版本，每次保存自动记录，最多保留 40 个。`;
@@ -3124,7 +3123,7 @@
     try {
       const items = await api.listSnapshots(state.currentFile, 40);
       if (!items || !items.length) {
-        list.innerHTML = '<div class="history-empty"><span class="empty-emoji">🕰️</span>还没有历史版本<br>保存一次文档就会出现在这里</div>';
+        list.innerHTML = '<div class="history-empty"><span class="empty-icon-wrap"><svg class="icon"><use href="#i-refresh"></use></svg></span><strong>还没有历史版本</strong><p>保存一次文档就会出现在这里</p></div>';
         return;
       }
       list.innerHTML = '';
@@ -3184,7 +3183,7 @@
       renderTabs();
       await refreshTree();
       persistSession();
-      if (!options.silent) toast('已妥帖保存 ✅', 'success');
+      if (!options.silent) toast('已保存', 'success');
       log(`已保存：${basename(savingPath)}`, 'success');
       if (!options.skipAuto && shouldAutoPublish()) {
         await publish({ fromSave: true });
@@ -3214,7 +3213,7 @@
       renderPreview();
       renderTabs();
       await refreshTree();
-      toast('另存为完成，新文件已就位 🎉', 'success');
+      toast('另存为完成', 'success');
       log(`另存为：${filePath}`, 'success');
       if (!options.skipAuto && shouldAutoPublish()) {
         await publish({ fromSave: true });
@@ -3269,7 +3268,7 @@
         const selected = changes.filter((c) => c.repoPath === currentRepoPath || isSidebarConfigChange(c));
         if (!selected.length) {
           setPublishStatus('ok', '已是最新');
-          toast('已是最新版本，无需发布 🌿', 'success');
+          toast('已是最新版本，无需发布', 'success');
           return;
         }
         const result = await api.publishBatch(selected.map(toBatchSelection));
@@ -3281,7 +3280,7 @@
         const result = await api.publish(state.currentFile, editor.value);
         setPublishStatus('ok', '已发布');
         const note = dispatchNote(result);
-        toast(`发布成功${note ? `，${note}` : '，构建已启动 🚀'}`, note ? 'warning' : 'success');
+        toast(`发布成功${note ? `，${note}` : '，构建已启动'}`, note ? 'warning' : 'success');
         log(`发布成功：${result.repoPath || basename(state.currentFile)}${note}`, 'success');
         if (result.commitUrl) log(`提交地址：${result.commitUrl}`);
       }
@@ -5087,8 +5086,9 @@
   }
 
   function highlightMatch(text, keyword) {
-    const safe = escapeHtml(text);
-    const lower = text.toLowerCase();
+    const raw = text == null ? '' : String(text);
+    const safe = escapeHtml(raw);
+    const lower = raw.toLowerCase();
     const needle = keyword.toLowerCase();
     const idx = lower.indexOf(needle);
     if (idx < 0) return safe;
@@ -5747,6 +5747,9 @@
     });
 
     $('btnChooseWorkspace').addEventListener('click', chooseWorkspace);
+    $('tree').addEventListener('click', (e) => {
+      if (e.target.closest('#emptyChooseWorkspace')) chooseWorkspace();
+    });
     $('btnRefreshTree').addEventListener('click', async () => {
       const btn = $('btnRefreshTree');
       btn.classList.add('spinning');
@@ -5852,6 +5855,13 @@
       if (mod && key === 'k' && event.shiftKey) {
         event.preventDefault();
         chooseWorkspace();
+        return;
+      }
+      // 焦点不在编辑区时（如刚关闭标签、点过工具栏/侧栏），Ctrl+F/H 也应能唤起查找替换
+      if (mod && !event.shiftKey && !event.defaultPrevented && (key === 'f' || key === 'h')) {
+        event.preventDefault();
+        openFindDialog();
+        if (key === 'h') setTimeout(() => $('replaceInput').focus(), 80);
         return;
       }
       if (event.key === 'Escape') {
@@ -5974,6 +5984,7 @@
 
     // 关闭窗口：主进程拦截 close 后发来询问，这里用软件自己的弹窗确认
     api.on('app:confirmClose', () => handleWindowCloseConfirm());
+  }
 
   // ---------- 链接体检 ----------
   async function openLinksCheck() {
@@ -5985,8 +5996,9 @@
     list.innerHTML = '<div class="history-empty">正在扫描，请稍候…</div>';
     try {
       const result = await api.checkLinks();
-      const issues = result && result.issues ? result.issues : [];
-      $('linksDesc').textContent = `已扫描 ${result.scanned} 个文档，发现 ${issues.length} 处失效引用。`;
+      if (!result) throw new Error('链接体检没有返回结果');
+      const issues = result.issues || [];
+      $('linksDesc').textContent = `已扫描 ${result.scanned || 0} 个文档，发现 ${issues.length} 处失效引用。`;
       if (!issues.length) {
         list.innerHTML = '<div class="links-ok">✓ 没有发现失效的内部链接或图片引用</div>';
         return;
@@ -6279,7 +6291,6 @@
         openQuickOpen();
       }
     });
-  }
 
   // ---------- 草稿备份与崩溃恢复 ----------
   function scheduleDraftBackup() {
@@ -6481,7 +6492,7 @@
       const items = report.items.filter((item) => filter === 'all' || item.level === filter);
       $('reportDesc').textContent = `已扫描 ${report.scanned} 个文档 · 错误 ${report.summary.error} · 警告 ${report.summary.warning} · 提示 ${report.summary.info}`;
       if (!items.length) {
-        list.innerHTML = '<div class="stats-empty">这一类没有问题 🎉</div>';
+        list.innerHTML = '<div class="stats-empty">这一类没有问题</div>';
         return;
       }
       list.innerHTML = items.map((item, index) => (
@@ -6584,7 +6595,7 @@
     $('statsGrid').innerHTML = cards.map(([label, value]) => `<div class="stat-card"><span class="stat-value">${escapeHtml(String(value))}</span><span class="stat-label">${label}</span></div>`).join('');
     $('statsIssues').innerHTML = stats.issues.length
       ? stats.issues.map((issue, index) => `<div class="stats-issue" data-index="${index}"><span class="issue-line">${issue.line ? `第 ${issue.line} 行` : '全文'}</span>${escapeHtml(issue.message)}</div>`).join('')
-      : '<div class="stats-empty">没有发现明显问题，写得很稳 👍</div>';
+      : '<div class="stats-empty">没有发现明显问题，写得很稳</div>';
     $('statsIssues').querySelectorAll('.stats-issue').forEach((row) => {
       row.addEventListener('click', () => {
         const issue = stats.issues[Number(row.dataset.index)];

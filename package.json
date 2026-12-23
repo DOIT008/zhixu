@@ -10,6 +10,7 @@
     "url": "https://github.com/DOIT008/zhixu.git"
   },
   "scripts": {
+    "icons:build": "node tools/build-icons.js",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
   },
@@ -25,6 +26,7 @@
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/cli": "^2.13.0",
     "esbuild": "^0.28.2",
+    "lucide-static": "^1.95.0",
     "shiki": "^4.6.0"
   },
   "dependencies": {
