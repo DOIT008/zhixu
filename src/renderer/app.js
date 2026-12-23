@@ -2506,17 +2506,18 @@
           updated.forEach((path) => expandedDirs.add(path));
         }
         expandedDirs.add(dirnameOf(result.path));
+        let currentMoved = false;
         state.tabs.forEach((tab) => {
-          tab.path = remapMovedPath(tab.path, target.path, result.path);
-        });
-        if (state.currentFile) {
-          const movedTo = remapMovedPath(state.currentFile, target.path, result.path);
-          if (movedTo !== state.currentFile) {
-            state.currentFile = movedTo;
-            updateStatus();
-            renderTabs();
+          const movedTo = remapMovedPath(tab.path, target.path, result.path);
+          if (movedTo !== tab.path) {
+            tab.path = movedTo;
+            tab.name = basename(movedTo);
+            if (state.currentFile === tab.path || state.currentFile === target.path) currentMoved = true;
           }
-        }
+        });
+        if (state.currentFile) state.currentFile = remapMovedPath(state.currentFile, target.path, result.path);
+        if (currentMoved) updateStatus();
+        renderTabs();
         await refreshTree();
         toast(`已移动到：${relativeToWorkspace(dirnameOf(result.path)) || '工作区根目录'}`, 'success');
         log(`已移动：${basename(result.path)} → ${result.path}`, 'success');
@@ -2539,18 +2540,21 @@
           expandedDirs.delete(target.path);
           expandedDirs.add(result.path);
         }
-        // 同步所有指向该路径的标签
+        // 同步所有指向该路径的标签；无论当前激活的是哪个标签，标签栏都要立即刷新，
+        // 否则后台标签会一直显示旧名字，直到下次切换才更新。
+        let currentRenamed = false;
         state.tabs.forEach((tab) => {
           if (tab.path === target.path) {
             tab.path = result.path;
             tab.name = result.name;
+            if (state.currentFile === target.path) {
+              state.currentFile = result.path;
+              currentRenamed = true;
+            }
           }
         });
-        if (state.currentFile === target.path) {
-          state.currentFile = result.path;
-          updateStatus();
-          renderTabs();
-        }
+        if (currentRenamed) updateStatus();
+        renderTabs();
         await refreshTree();
         toast(`已重命名为：${result.name}`, 'success');
         log(`已重命名：${oldName} → ${result.name}`, 'success');
@@ -2569,9 +2573,11 @@
         if (!ok) return;
         const deleteResult = await api.deletePath(target.path);
         if (target.type === 'dir') expandedDirs.delete(target.path);
-        // 关闭受影响的标签（文件或该目录下的文件）
-        const affected = state.tabs.filter((tab) => tab.path === target.path
-          || (target.type === 'dir' && tab.path.startsWith(target.path + '/')));
+        // 关闭受影响的标签（文件或该目录下的文件）。必须走 normalizedPath：
+        // Windows 路径是反斜杠，直接 startsWith(path + '/') 永远匹配不到子文件，
+        // 会导致删除文件夹后里面的标签仍指向已删除文件。
+        const affected = state.tabs.filter((tab) => samePath(tab.path, target.path)
+          || (target.type === 'dir' && isInsideDir(tab.path, target.path)));
         const activeAffected = affected.some((tab) => tab.id === state.activeTabId);
         state.tabs = state.tabs.filter((tab) => !affected.includes(tab));
         if (activeAffected) {

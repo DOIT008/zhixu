@@ -524,19 +524,27 @@ fn api_call(name: String, args: Vec<Value>, state: State<'_, AppState>, app: App
             fs::write(&path, arg_str(&args, 1)).map_err(|e| e.to_string())?;
             Ok(json!(true))
         }
-        "createFile" | "createFolder" => {
+        "createFolder" => {
+            // 命令名决定建目录；不能拿 args[1]（真实文件夹名）去和 "createFolder" 比较，
+            // 否则用户新建「新建文件夹」时会被建成同名空文件。
             let parent = allowed_path(&arg_str(&args, 0), &cfg, &state)?;
             let raw_name = arg_str(&args, 1);
-            let mut name = raw_name.clone();
-            if name == "createFile" || name.is_empty() {
-                name = "未命名文档.md".into();
+            if raw_name.is_empty() {
+                return Err("文件夹名称不能为空".into());
             }
+            let path = parent.join(&raw_name);
+            fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+            Ok(json!({ "path": path.to_string_lossy(), "name": raw_name }))
+        }
+        "createFile" => {
+            let parent = allowed_path(&arg_str(&args, 0), &cfg, &state)?;
+            let raw_name = arg_str(&args, 1);
+            let name = if raw_name.is_empty() { "未命名文档.md".into() } else { raw_name.to_string() };
             let path = parent.join(&name);
-            if name.as_str() == "createFolder" || args.len() < 2 {
-                fs::create_dir_all(&path).map_err(|e| e.to_string())?;
-            } else {
-                fs::write(&path, "").map_err(|e| e.to_string())?;
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
+            fs::write(&path, "").map_err(|e| e.to_string())?;
             Ok(json!({ "path": path.to_string_lossy(), "name": name }))
         }
         "renamePath" => {

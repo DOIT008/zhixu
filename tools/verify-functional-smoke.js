@@ -26,8 +26,12 @@ const INIT = () => {
     { name: 'b.md', path: ws + '/b.md', type: 'file' },
   ];
   const history = [];
+  const drafts = [];
+  if (Array.isArray(window.__PRELOAD_DRAFTS__)) {
+    window.__PRELOAD_DRAFTS__.forEach((d) => drafts.push(Object.assign({ id: 'd' + drafts.length, savedAt: Date.now() }, d)));
+  }
   window.__CALLS__ = [];
-  window.__STATE__ = { config, docs, tree, history };
+  window.__STATE__ = { config, docs, tree, history, drafts };
   window.__TAURI__ = {
     core: {
       invoke: (rawName, payload) => {
@@ -49,13 +53,30 @@ const INIT = () => {
           readFile: (p) => ({ path: p, content: docs[p] || '' }),
           writeFile: (p, c) => { docs[p] = c; return true; },
           createFile: (dir, name) => { const p = dir + '/' + name; docs[p] = ''; tree.push({ name, path: p, type: 'file' }); return { path: p, name }; },
+          createFolder: (dir, name) => { const p = dir + '/' + name; tree.push({ name, path: p, type: 'dir', children: [] }); return { path: p, name }; },
+          renamePath: (from, newName) => {
+            const idx = tree.findIndex((n) => n.path === from);
+            const dir = from.substring(0, from.lastIndexOf('/') + 1);
+            const to = dir + newName;
+            if (idx >= 0) {
+              const node = tree[idx];
+              node.name = newName; node.path = to;
+              if (node.type === 'file' && docs[from] !== undefined) { docs[to] = docs[from]; delete docs[from]; }
+            }
+            return { path: to, name: newName };
+          },
+          movePath: (from, dest) => { const to = dest + '/' + from.split('/').pop(); return { path: to, name: from.split('/').pop() }; },
+          deletePath: (p) => { const i = tree.findIndex((n) => n.path === p); if (i >= 0) tree.splice(i, 1); return true; },
+          saveDraft: (p, c) => { drafts.push({ filePath: p, content: c, savedAt: Date.now() }); return true; },
+          listDrafts: () => drafts,
+          readDraft: (id) => drafts.find((d) => d.id === id) || null,
+          deleteDraft: (id) => { const i = drafts.findIndex((d) => d.id === id); if (i >= 0) drafts.splice(i, 1); return true; },
           saveAsDialog: () => null,
           chooseSaveDir: () => null,
           chooseWorkspace: () => null,
           openFileDialog: () => null,
           grantPath: () => true,
           deleteDraftByPath: () => true,
-          listDrafts: () => [],
           saveSnapshot: (p, c) => { history.push({ path: p, content: c, id: 'h' + history.length }); return { id: 'h' + history.length }; },
           listSnapshots: () => history,
           readSnapshot: () => ({ content: docs[ws + '/a.md'] }),
@@ -249,6 +270,63 @@ const INIT = () => {
   await runCommand('本地版本历史');
   check('本地版本历史弹窗打开', await page.$eval('#historyModal', e => e.classList.contains('open')));
   await page.click('#btnHistoryClose');
+
+  console.log('== 目录树右键：新建文件夹 / 重命名 ==');
+  await page.click('#tree', { button: 'right' });
+  await page.waitForTimeout(150);
+  check('空白处右键菜单含新建文件夹', (await page.$eval('#contextMenu', e => e.textContent)).includes('新建文件夹'));
+  await page.click('#contextMenu .context-item:has-text("新建文件夹")');
+  await page.waitForTimeout(150);
+  check('新建文件夹输入弹窗打开', await page.$eval('#promptModal', e => e.classList.contains('open')));
+  await page.fill('#promptInput', '自测文件夹');
+  await page.click('#btnPromptConfirm');
+  await page.waitForTimeout(300);
+  check('调用 createFolder 命令', (await page.evaluate(() => window.__CALLS__.filter(c => c === 'createFolder').length)) === 1);
+  check('目录树出现文件夹节点', await page.evaluate(() => window.__STATE__.tree.some(n => n.type === 'dir' && n.name === '自测文件夹')));
+  check('新建文件夹成功提示', (await page.$eval('#toast', e => e.textContent)).includes('已新建文件夹'));
+
+  await page.click('#tree .tree-node:has-text("a.md")', { button: 'right' });
+  await page.waitForTimeout(150);
+  await page.click('#contextMenu .context-item:has-text("重命名")');
+  await page.waitForTimeout(150);
+  check('重命名弹窗预填旧名', (await page.$eval('#promptInput', e => e.value)) === 'a.md', await page.$eval('#promptInput', e => e.value));
+  await page.fill('#promptInput', 'a2.md');
+  await page.click('#btnPromptConfirm');
+  await page.waitForTimeout(300);
+  check('调用 renamePath 命令', (await page.evaluate(() => window.__CALLS__.filter(c => c === 'renamePath').length)) === 1);
+  check('标签栏同步为新名', await page.$$eval('#tabbar .tab', els => els.some(e => e.textContent.includes('a2.md'))));
+  check('目录树显示新名', await page.evaluate(() => window.__STATE__.tree.some(n => n.path === 'C:/ws/a2.md')));
+
+  console.log('== 目录树右键：删除文件夹 ==');
+  await page.click('#tree .tree-node:has-text("自测文件夹")', { button: 'right' });
+  await page.waitForTimeout(150);
+  await page.click('#contextMenu .context-item:has-text("删除到回收站")');
+  await page.waitForTimeout(150);
+  check('删除确认弹窗打开', await page.$eval('#confirmModal', e => e.classList.contains('open')));
+  await page.click('#btnConfirmOk');
+  await page.waitForTimeout(300);
+  check('调用 deletePath 命令', (await page.evaluate(() => window.__CALLS__.filter(c => c === 'deletePath').length)) === 1);
+  check('目录树移除该文件夹', await page.evaluate(() => !window.__STATE__.tree.some(n => n.name === '自测文件夹')));
+
+  console.log('== 草稿恢复（崩溃恢复链路） ==');
+  const page2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors2 = [];
+  page2.on('pageerror', (e) => errors2.push(e.message));
+  await page2.addInitScript(() => {
+    window.__PRELOAD_DRAFTS__ = [{ id: 'd0', filePath: 'C:/ws/a.md', content: '# 未保存的草稿内容\n\n崩溃前的最后输入。' }];
+  });
+  await page2.addInitScript(INIT);
+  await page2.goto('file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.html'));
+  await page2.waitForFunction(() => !!window.__cmView, null, { timeout: 8000 });
+  await page2.waitForTimeout(600);
+  check('有草稿时弹出恢复弹窗', await page2.$eval('#draftRestoreModal', e => e.classList.contains('open')), errors2.join(' | '));
+  check('恢复弹窗列出草稿', (await page2.$$eval('#draftList .draft-item', els => els.length === 1)) && (await page2.$eval('#draftList', e => e.textContent)).includes('字符'));
+  await page2.click('#btnDraftRestore');
+  await page2.waitForTimeout(300);
+  check('恢复草稿写入编辑器', (await page2.evaluate(() => window.__cmView.state.doc.toString())).includes('崩溃前的最后输入'));
+  check('恢复后删除已消费草稿', (await page2.evaluate(() => window.__STATE__.drafts.length)) === 0);
+  check('草稿页无 JS 错误', errors2.length === 0, errors2.join(' | '));
+  await page2.close();
 
   console.log('== 标签快捷键 ==');
   await page.keyboard.press('Control+Tab');
