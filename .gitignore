@@ -10,6 +10,7 @@ Thumbs.db
 # 调试截图与临时产物，非项目资源
 tools/*.png
 *.png
+*.miora
 !build/*.png
 !src-tauri/icons/*.png
 !src/renderer/icon.png
