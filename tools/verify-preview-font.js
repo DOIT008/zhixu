@@ -66,7 +66,7 @@ const INIT = () => {
   });
 
   const opts = await page.evaluate(() => [...document.querySelectorAll('#previewFontSelect option')].map(o => o.value));
-  check('共 15 个预览字体选项（跟随纸色 + 13 款 + 系统默认）', opts.length === 15, opts.join(','));
+  check('共 20 个预览字体选项（跟随纸色 + 18 款 + 系统默认）', opts.length === 20, opts.join(','));
   check('本机未安装字体已隐藏且可用字体提示完整', await page.evaluate(() =>
     [...document.querySelectorAll('#previewFontSelect option[data-check]')].some(o => o.hidden)
     && ![...document.querySelectorAll('#previewFontSelect option')].some(o => o.textContent.includes('未安装'))
@@ -92,7 +92,7 @@ const INIT = () => {
   });
   check('自定义下拉限高且在视口内', dd.open && dd.height <= 340 && dd.bottom <= dd.viewport, JSON.stringify(dd));
   check('自定义下拉分组清晰、仅列已安装字体且勾选当前项',
-    dd.groups.length >= 3 && dd.options.length === 12 && !dd.hiddenLeak && dd.selected === 'follow',
+    dd.groups.length >= 4 && dd.options.length === 17 && !dd.hiddenLeak && dd.selected === 'follow',
     JSON.stringify(dd));
   await page.click('.font-dropdown-menu .fd-option[data-value="kai"]');
   await page.waitForTimeout(80);
@@ -122,7 +122,10 @@ const INIT = () => {
 
   for (const [font, expect] of [
     ['song', 'SimSun'], ['yahei', 'Microsoft YaHei'], ['fang', 'FangSong'],
-    ['kai', 'KaiTi'], ['lxgw', 'LXGW WenKai'], ['system', 'Segoe UI'],
+    ['kai', 'KaiTi'], ['lxgw', 'LXGW WenKai'], ['lxgwzk', 'LXGW ZhenKai Slab GB'],
+    ['fzround', 'FZLanTingYuanS-M-GB'], ['fzhei', 'FZLTHProS'],
+    ['fzsong', 'FZLanTingSongS-GB'], ['fzyousong', 'FZYouSongJS 509R'],
+    ['system', 'Segoe UI'],
   ]) {
     const r = await saveFont(font);
     check(`选 ${font}：预览页标题/正文/实时预览统一为 ${expect}`,

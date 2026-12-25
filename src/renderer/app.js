@@ -778,8 +778,13 @@
     stsong: { label: '华文宋体 · STSong', stack: '"STSong", "Songti SC", "SimSun", serif', check: 'STSong' },
     fang: { label: '仿宋 · FangSong', stack: '"FangSong", "FangSong_GB2312", "Noto Serif SC", serif', check: 'FangSong' },
     lxgw: { label: '霞鹜文楷 · LXGW WenKai', stack: '"LXGW WenKai", "KaiTi", "STKaiti", "Noto Serif SC", serif', check: 'LXGW WenKai' },
+    lxgwzk: { label: '霞鹜臻楷 · LXGW ZhenKai Slab GB', stack: '"LXGW ZhenKai Slab GB", "KaiTi", "Noto Serif SC", serif', check: 'LXGW ZhenKai Slab GB' },
     kai: { label: '楷体 · KaiTi', stack: '"KaiTi", "STKaiti", "LXGW WenKai", "Noto Serif SC", serif', check: 'KaiTi' },
     stkaiti: { label: '华文楷体 · STKaiti', stack: '"STKaiti", "KaiTi", "LXGW WenKai", serif', check: 'STKaiti' },
+    fzround: { label: '方正兰亭圆 · FZLanTingYuan', stack: '"FZLanTingYuanS-M-GB", "Microsoft YaHei", sans-serif', check: 'FZLanTingYuanS-M-GB' },
+    fzhei: { label: '方正兰亭黑 · FZLTHProS', stack: '"FZLTHProS", "Microsoft YaHei", sans-serif', check: 'FZLTHProS' },
+    fzsong: { label: '方正兰亭宋 · FZLanTingSong', stack: '"FZLanTingSongS-GB", "SimSun", serif', check: 'FZLanTingSongS-GB' },
+    fzyousong: { label: '方正悠宋 · FZYouSongJS', stack: '"FZYouSongJS 509R", "Noto Serif SC", serif', check: 'FZYouSongJS 509R' },
     system: { label: '系统默认 UI 字体', stack: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif' },
   };
   function applyPreviewFont(key) {
