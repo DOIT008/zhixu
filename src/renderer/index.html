@@ -982,86 +982,354 @@
 
   <!-- GitHub 发布设置 -->
   <div class="modal-backdrop" id="settingsModal">
-    <div class="modal">
-      <div class="modal-head"><span class="modal-icon accent"><svg class="icon"><use href="#i-settings"></use></svg></span><div><h2>设置</h2><p class="desc">编辑偏好与 GitHub 发布配置。Token 在 Windows 上优先使用系统 DPAPI 加密保存。</p></div></div>
-      <div class="settings-ws-hint" id="settingsWsHint">当前工作区：未选择</div>
-      <div class="settings-section-title full">编辑偏好</div>
-      <div class="form-grid">
-        <div class="form-field checkbox">
-          <input type="checkbox" id="autoSaveEnabled" />
-          <label for="autoSaveEnabled">启用自动保存</label>
+    <div class="modal modal-settings">
+      <button class="settings-close" id="btnSettingsClose" type="button" aria-label="关闭设置">
+        <svg class="icon"><use href="#i-close"></use></svg>
+      </button>
+      <aside class="settings-nav">
+        <div class="settings-search">
+          <svg class="icon"><use href="#i-search"></use></svg>
+          <input type="text" id="settingsSearch" placeholder="搜索设置项" autocomplete="off" />
         </div>
-        <div class="form-field">
-          <label for="autoSaveDelay">自动保存间隔（秒）</label>
-          <input type="number" id="autoSaveDelay" min="5" max="600" value="30" />
-        </div>
+        <div class="settings-nav-label">设置</div>
+        <button class="settings-nav-item active" data-nav="general" type="button"><svg class="icon"><use href="#i-settings"></use></svg><span>通用</span></button>
+        <button class="settings-nav-item" data-nav="editor" type="button"><svg class="icon"><use href="#i-edit"></use></svg><span>编辑与预览</span></button>
+        <button class="settings-nav-item" data-nav="reading" type="button"><svg class="icon"><use href="#i-view-preview"></use></svg><span>阅读风格</span></button>
+        <button class="settings-nav-item" data-nav="publish" type="button"><svg class="icon"><use href="#i-publish"></use></svg><span>GitHub 发布</span></button>
+        <button class="settings-nav-item" data-nav="update" type="button"><svg class="icon"><use href="#i-refresh"></use></svg><span>更新检查</span></button>
+        <div class="settings-nav-foot">Token 在 Windows 上优先使用系统 DPAPI 加密保存。</div>
+      </aside>
+
+      <div class="settings-content" id="settingsContent">
+        <!-- 通用 -->
+        <section class="settings-pane active" data-pane="general">
+          <div class="settings-group-title">常规</div>
+          <div class="settings-card">
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">启用自动保存</div><div class="setting-desc">停止输入后自动写入当前文件，避免意外丢失。</div></div>
+              <div class="setting-control"><label class="switch"><input type="checkbox" id="autoSaveEnabled" /><span class="switch-track"></span></label></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">自动保存间隔（秒）</div><div class="setting-desc">建议 15–60 秒；间隔越短，磁盘写入越频繁。</div></div>
+              <div class="setting-control"><input type="number" id="autoSaveDelay" min="5" max="600" value="30" class="setting-num" /></div>
+            </div>
+          </div>
+          <div class="settings-group-title">窗口</div>
+          <div class="settings-card">
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">窗口材质</div><div class="setting-desc">磨砂可透出壁纸色彩；机器吃力或追求流畅可选实色。</div></div>
+              <div class="setting-control">
+                <select id="windowMaterialSelect">
+                  <option value="acrylic">磨砂玻璃（Acrylic）</option>
+                  <option value="mica">系统 Mica（灰调）</option>
+                  <option value="solid">实色（性能最好）</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 编辑与预览 -->
+        <section class="settings-pane" data-pane="editor">
+          <div class="settings-group-title">视图</div>
+          <div class="settings-card">
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">仅预览 · 正文宽度</div><div class="setting-desc">控制预览纸页的最大宽度，不影响编辑区。</div></div>
+              <div class="setting-control">
+                <select id="previewWidthPreset">
+                  <option value="640">窄 · 640px</option>
+                  <option value="760" selected>默认 · 760px</option>
+                  <option value="900">标准 · 900px</option>
+                  <option value="1000">宽松 · 1000px</option>
+                  <option value="1200">宽 · 1200px</option>
+                  <option value="0">铺满 · 不限宽</option>
+                  <option value="custom">自定义（见下方输入）</option>
+                </select>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">自定义宽度（px）</div><div class="setting-desc">400 ~ 1600px；留空则使用上面的预置宽度。</div></div>
+              <div class="setting-control"><input type="number" id="previewWidthCustom" min="400" max="1600" placeholder="留空使用预置" class="setting-num" /></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 阅读风格 -->
+        <section class="settings-pane" data-pane="reading">
+          <div class="settings-group-title">书刊排版</div>
+          <div class="settings-card">
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">阅读风格</div><div class="setting-desc">四套书刊排版与纸页装饰风格，默认由所选纸张色统一决定字体（代码除外），可在下方单独指定预览字体；夜读暖墨自带深底。</div></div>
+              <div class="setting-control">
+                <select id="readingStyleSelect">
+                  <option value="scroll">宣纸书卷 · 帘纹纸页</option>
+                  <option value="modern">现代书刊 · 清爽留白</option>
+                  <option value="manuscript">典藏手稿 · 稿纸框线</option>
+                  <option value="night">夜读暖墨 · 深底暖光</option>
+                  <option value="classic">经典 · 原 VitePress 排版</option>
+                </select>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">预览字体</div><div class="setting-desc">只改预览页字族，编辑器仍保持等宽；选「跟随纸色」时由 15 组纸色各自决定字族。</div><div class="setting-desc" id="previewFontAvail" style="margin-top:6px;font-size:11px"></div></div>
+              <div class="setting-control">
+                <select id="previewFontSelect">
+                  <option value="follow">跟随纸色（默认）</option>
+                  <optgroup label="黑体 · 现代清爽">
+                    <option value="yahei" data-check="Microsoft YaHei">微软雅黑 · Microsoft YaHei</option>
+                    <option value="notosans" data-check="Noto Sans SC">思源黑体 · Noto Sans SC</option>
+                    <option value="pingfang" data-check="PingFang SC">苹方 · PingFang SC</option>
+                    <option value="dengxian" data-check="DengXian">等线 · DengXian</option>
+                    <option value="simhei" data-check="SimHei">黑体 · SimHei</option>
+                    <option value="stxihei" data-check="STXihei">华文细黑 · STXihei</option>
+                  </optgroup>
+                  <optgroup label="宋体 · 书卷印刷">
+                    <option value="song" data-check="SimSun">宋体 · SimSun</option>
+                    <option value="notoserif" data-check="Noto Serif SC">思源宋体 · Noto Serif SC</option>
+                    <option value="stsong" data-check="STSong">华文宋体 · STSong</option>
+                    <option value="fang" data-check="FangSong">仿宋 · FangSong</option>
+                  </optgroup>
+                  <optgroup label="楷体 · 手写温润">
+                    <option value="lxgw" data-check="LXGW WenKai">霞鹜文楷 · LXGW WenKai</option>
+                    <option value="kai" data-check="KaiTi">楷体 · KaiTi</option>
+                    <option value="stkaiti" data-check="STKaiti">华文楷体 · STKaiti</option>
+                  </optgroup>
+                  <optgroup label="系统">
+                    <option value="system">系统默认 UI 字体</option>
+                  </optgroup>
+                </select>
+              </div>
+            </div>
+            <div class="setting-row stacked">
+              <div class="setting-info"><div class="setting-label">纸张色</div><div class="setting-desc">15 组纸色各配一套专属排版与字族（整套单一字族，代码除外；可在「预览字体」中覆盖）；浅色纸与深色纸随亮 / 暗主题自动取用，色标、边框、纹理与字体同步适配。夜读暖墨与经典模式不适用。</div></div>
+              <div class="paper-picker" id="paperColorPicker" role="radiogroup" aria-label="纸张色">
+                <button type="button" class="paper-chip" data-paper="rouhe" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>01 · 柔和暖白 × 暖雾墨</b><em>最简洁耐看</em><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#FAFAF8"><b>Aa</b><i>柔和暖白</i><small>#FAFAF8</small></span>
+                    <span class="paper-tile dark" style="--tile:#232527"><b>Aa</b><i>暖雾墨</i><small>#232527</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>编辑部清样</b> · 居中细线题头，01 / 等宽眉标章节，浅底细线提示块，行距 1.9</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="ziran" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>02 · 自然米白 × 米岩灰</b><em>最适合长期阅读</em><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F7F6F2"><b>Aa</b><i>自然米白</i><small>#F7F6F2</small></span>
+                    <span class="paper-tile dark" style="--tile:#282723"><b>Aa</b><i>米岩灰</i><small>#282723</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>书卷长读</b> · 居中题头 + 短金线，左竖线章节，首行缩进 2em，行距 2.02</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="qingleng" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>03 · 清透冷白 × 冷石黑</b><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F5F6F7"><b>Aa</b><i>清透冷白</i><small>#F5F6F7</small></span>
+                    <span class="paper-tile dark" style="--tile:#22272B"><b>Aa</b><i>冷石黑</i><small>#22272B</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>冷调技术文档</b> · 左对齐标题配 2px 底线，§01 编号章节，全框细线表格，行距 1.82</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="danya" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>04 · 淡雅纸黄 × 古纸墨</b><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F3F1EB"><b>Aa</b><i>淡雅纸黄</i><small>#F3F1EB</small></span>
+                    <span class="paper-tile dark" style="--tile:#2A2823"><b>Aa</b><i>古纸墨</i><small>#2A2823</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>纸浆手记</b> · 双线题头，「一、」中文数字章节配底线，引文上下细线，行距 1.98</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="jijian" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>05 · 极简雾白 × 雾石灰</b><em>最清爽现代</em><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F8F9F8"><b>Aa</b><i>极简雾白</i><small>#F8F9F8</small></span>
+                    <span class="paper-tile dark" style="--tile:#232728"><b>Aa</b><i>雾石灰</i><small>#232728</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>极简主义排印</b> · 无眉标无序号，大字距标题 + 一条细线，纯留白分段，无框表格</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="nuanhui" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>06 · 高级暖灰 × 深暖灰</b><em>最有高级感</em><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F6F4F0"><b>Aa</b><i>高级暖灰</i><small>#F6F4F0</small></span>
+                    <span class="paper-tile dark" style="--tile:#252422"><b>Aa</b><i>深暖灰</i><small>#252422</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>杂志专栏</b> · 左对齐大标题 + 眉标，01 — 章节横线，首字下沉，斜体引文配细金线</span>
+                </button>
+                <button type="button" class="paper-chip selected" data-paper="xuewu" role="radio" aria-checked="true">
+                  <span class="paper-chip-head"><b>07 · 雪雾白 × 月影灰</b><em>重点推荐</em><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F5F7F8"><b>Aa</b><i>雪雾白</i><small>#F5F7F8</small></span>
+                    <span class="paper-tile dark" style="--tile:#222831"><b>Aa</b><i>月影灰</i><small>#222831</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>现代技术写作</b> · 居中细线题头，01. 蓝灰数字章节，浅底细左边框提示，行距 1.92</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="yunduo" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>08 · 云朵白 × 雾霾蓝</b><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F9FAFA"><b>Aa</b><i>云朵白</i><small>#F9FAFA</small></span>
+                    <span class="paper-tile dark" style="--tile:#263440"><b>Aa</b><i>雾霾蓝</i><small>#263440</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>轻盈未来感</b> · 渐变细线题头，居中短横章节，圆角淡蓝引文，极简横线表格</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="yangpi" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>09 · 羊皮白 × 深岩灰</b><em>最适合长期阅读</em><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F4F2EC"><b>Aa</b><i>羊皮白</i><small>#F4F2EC</small></span>
+                    <span class="paper-tile dark" style="--tile:#292A28"><b>Aa</b><i>深岩灰</i><small>#292A28</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>书籍编辑美学</b> · 双线题头，Chapter 01 章节眉标 + 双线左竖线，双线引文，三线表</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="yinshuang" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>10 · 银霜白 × 银石灰</b><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F2F4F5"><b>Aa</b><i>银霜白</i><small>#F2F4F5</small></span>
+                    <span class="paper-tile dark" style="--tile:#272C31"><b>Aa</b><i>银石灰</i><small>#272C31</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>专业软件手册</b> · 左对齐标题 + 顶部 2px 色条，01 编号章节配底线，全框细线表格</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="bohe" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>11 · 薄荷雾白 × 森林墨灰</b><em>最有个性</em><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F3F7F4"><b>Aa</b><i>薄荷雾白</i><small>#F3F7F4</small></span>
+                    <span class="paper-tile dark" style="--tile:#222B27"><b>Aa</b><i>森林墨灰</i><small>#222B27</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>自然清雅笺</b> · 宽字距题头，壹 / 贰 中文数字章节，圆角浅绿引文，行距 2.02</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="xiangbin" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>12 · 香槟白 × 午夜咖灰</b><em>最有高级感</em><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F7F4EE"><b>Aa</b><i>香槟白</i><small>#F7F4EE</small></span>
+                    <span class="paper-tile dark" style="--tile:#2B2926"><b>Aa</b><i>午夜咖灰</i><small>#2B2926</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>温润典藏</b> · 双细线题头，Ⅰ. 罗马数字章节配琥珀竖线，首字下沉，行距 1.98</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="jiguang" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>13 · 极光雾白 × 深空蓝灰</b><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F5F7FA"><b>Aa</b><i>极光雾白</i><small>#F5F7FA</small></span>
+                    <span class="paper-tile dark" style="--tile:#202936"><b>Aa</b><i>深空蓝灰</i><small>#202936</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>开发者知识库</b> · // 知序 等宽眉标，01 // 章节，代码块左蓝线，斑马纹表格</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="zhenzhu" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>14 · 珍珠白 × 石墨黑灰</b><em>最简洁耐看</em><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#F7F7F5"><b>Aa</b><i>珍珠白</i><small>#F7F7F5</small></span>
+                    <span class="paper-tile dark" style="--tile:#1F2122"><b>Aa</b><i>石墨黑灰</i><small>#1F2122</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>经典报刊排印</b> · 上下双细线题头，「一、」加粗章节 + 全宽细线，首行缩进，粗左线引文</span>
+                </button>
+                <button type="button" class="paper-chip" data-paper="chunbai" role="radio" aria-checked="false">
+                  <span class="paper-chip-head"><b>15 · 纯白 × 纯墨灰</b><em>新增 · 纯白</em><span class="paper-chip-current">当前选择</span></span>
+                  <span class="paper-chip-pair">
+                    <span class="paper-tile light" style="--tile:#FFFFFF"><b>Aa</b><i>纯白</i><small>#FFFFFF</small></span>
+                    <span class="paper-tile dark" style="--tile:#1C1E20"><b>Aa</b><i>纯墨灰</i><small>#1C1E20</small></span>
+                  </span>
+                  <span class="paper-chip-desc"><b>纯白无饰</b> · 题头零装饰，粗标题 + 24px 呼吸，极淡灰底提示，仅横线表格</span>
+                </button>
+              </div>
+              <div class="paper-live-wrap" id="paperLiveWrap">
+                <div class="paper-live-title">实际纸张预览</div>
+                <div class="paper-live-sheet" id="paperLiveSheet">
+                  <div class="paper-live-meta">随笔 · 328 字 · 约 1 分钟 · 更新于 12-25</div>
+                  <div class="paper-live-h1">知序：一支安静的笔</div>
+                  <div class="paper-live-rule"></div>
+                  <div class="paper-live-h2"><i>01</i> 为什么做它</div>
+                  <p>好的写作工具不该打扰你，只该在你更需要专注的时候，恰如其分地出现。</p>
+                  <div class="paper-live-note">好的排版不是装饰，而是让读者把注意力留给内容本身。</div>
+                </div>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">纸张与书刊装饰</div><div class="setting-desc">书脊压痕、帘纹纸、自动题头、章节编号、三线表、进度线与页脚落款。</div></div>
+              <div class="setting-control"><label class="switch"><input type="checkbox" id="paperDecorEnabled" checked /><span class="switch-track"></span></label></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">藏书印</div><div class="setting-desc">仅在「典藏手稿」页脚钤一枚朱砂印，印文取文档首字。</div></div>
+              <div class="setting-control"><label class="switch"><input type="checkbox" id="bookSealEnabled" /><span class="switch-track"></span></label></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">文档切换过渡</div><div class="setting-desc">点开或切换文档时的平面过渡，无 3D 透视与旋转；不影响打字与滚动。</div></div>
+              <div class="setting-control">
+                <select id="switchEffectSelect">
+                  <option value="slide">纸页横移 · 推荐</option>
+                  <option value="ink">墨迹显影</option>
+                  <option value="none">无动画</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- GitHub 发布 -->
+        <section class="settings-pane" data-pane="publish">
+          <div class="settings-group-title">发布行为</div>
+          <div class="settings-card">
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">启用自动发布</div><div class="setting-desc">保存后提交并触发 Actions；不勾选也可以手动发布。</div></div>
+              <div class="setting-control"><label class="switch"><input type="checkbox" id="ghAutoPublish" /><span class="switch-track"></span></label></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">转换旧版扩展语法</div><div class="setting-desc">仅影响老文档；新版已直接写入内联 HTML。</div></div>
+              <div class="setting-control"><label class="switch"><input type="checkbox" id="ghConvertSyntax" checked /><span class="switch-track"></span></label></div>
+            </div>
+          </div>
+          <div class="settings-group-title">仓库配置</div>
+          <div class="settings-card">
+            <div class="setting-grid-2">
+              <div class="setting-field"><label for="ghOwner">Repository Owner</label><input type="text" id="ghOwner" placeholder="例如 octocat" /></div>
+              <div class="setting-field"><label for="ghRepo">Repository Name</label><input type="text" id="ghRepo" placeholder="例如 my-docs" /></div>
+            </div>
+            <div class="setting-grid-2">
+              <div class="setting-field"><label for="ghBranch">Branch</label><input type="text" id="ghBranch" placeholder="main" /></div>
+              <div class="setting-field"><label for="ghPrefix">仓库内目标目录</label><input type="text" id="ghPrefix" placeholder="docs" /></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">Access Token</div><div class="setting-desc">经典 Token 勾 repo / public_repo；细粒度 Token 给 Contents 读写并授权该仓库。</div></div>
+              <div class="setting-control"><input type="password" id="ghToken" placeholder="ghp_ 或 github_pat_..." /></div>
+            </div>
+            <div class="setting-grid-2">
+              <div class="setting-field"><label for="ghWorkflow">Workflow 文件</label><input type="text" id="ghWorkflow" placeholder="deploy.yml" /></div>
+              <div class="setting-field"><label for="ghWorkflowRef">Workflow Ref（留空同 Branch）</label><input type="text" id="ghWorkflowRef" placeholder="main" /></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">提交信息模板</div><div class="setting-desc">支持 {file} 与 {path} 占位符。</div></div>
+              <div class="setting-control"><input type="text" id="ghMessage" placeholder="docs: update {file}" /></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">站点地址</div><div class="setting-desc">发布后可一键打开；留空自动使用 GitHub Pages 地址。</div></div>
+              <div class="setting-control"><input type="text" id="ghSiteUrl" placeholder="https://owner.github.io/repo/" /></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">连接与权限</div><div class="setting-desc">验证 Token 是否具备目标仓库的读写权限。</div></div>
+              <div class="setting-control setting-check"><button class="btn" id="btnCheckGithub" type="button">测试连接</button><span class="gh-check-status" id="ghCheckStatus"></span></div>
+            </div>
+            <div class="gh-check-result" id="ghCheckResult" hidden></div>
+            <div class="note warn setting-note">
+              <svg class="icon"><use href="#i-help"></use></svg>
+              <span>Token 属于敏感信息，请勿把生成的 config.json 上传或分享。若系统不支持加密，应用会在日志中给出警告。</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 更新检查 -->
+        <section class="settings-pane" data-pane="update">
+          <div class="settings-group-title">版本</div>
+          <div class="settings-card">
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">发布仓库</div><div class="setting-desc">owner/repo 格式，例如 DOIT008/yuque-kb；留空则不检查更新。</div></div>
+              <div class="setting-control"><input type="text" id="updateRepo" placeholder="留空则不检查更新" /></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info"><div class="setting-label">允许检查更新</div><div class="setting-desc">仅在手动触发时联网，不会在后台静默请求。</div></div>
+              <div class="setting-control"><label class="switch"><input type="checkbox" id="updateEnabled" /><span class="switch-track"></span></label></div>
+            </div>
+          </div>
+        </section>
       </div>
-      <div class="settings-section-title full">视图</div>
-      <div class="form-grid">
-        <div class="form-field full">
-          <label for="previewWidthPreset">仅预览 · 正文宽度</label>
-          <select id="previewWidthPreset">
-            <option value="640">窄 · 640px</option>
-            <option value="760" selected>默认 · 760px</option>
-            <option value="900">标准 · 900px</option>
-            <option value="1000">宽松 · 1000px</option>
-            <option value="1200">宽 · 1200px</option>
-            <option value="0">铺满 · 不限宽</option>
-            <option value="custom">自定义（见下方输入）</option>
-          </select>
-          <small class="field-hint">选择预置宽度，或在下方输入自定义数值（400 ~ 1600px，留空为铺满）</small>
+
+      <div class="settings-footer">
+        <span class="settings-ws-hint" id="settingsWsHint">当前工作区：未选择</span>
+        <div class="modal-actions">
+          <button class="btn" id="btnSettingsCancel" type="button">取消</button>
+          <button class="btn primary" id="btnSettingsSave" type="button">保存设置</button>
         </div>
-        <div class="form-field full">
-          <label for="previewWidthCustom">自定义宽度（px）</label>
-          <input type="number" id="previewWidthCustom" min="400" max="1600" placeholder="留空则使用上面的预置宽度" />
-        </div>
-        <div class="form-field full">
-          <label for="windowMaterialSelect">窗口材质</label>
-          <select id="windowMaterialSelect">
-            <option value="acrylic">磨砂玻璃（Acrylic，透出壁纸色彩）</option>
-            <option value="mica">系统 Mica（性能更好，灰调）</option>
-            <option value="solid">实色（不透明，性能最好）</option>
-          </select>
-          <small class="field-hint">磨砂在拖动 / 缩放窗口时可能有轻微性能开销；机器吃力或追求流畅可改实色。</small>
-        </div>
-      </div>
-      <div class="settings-section-title full">GitHub 发布</div>
-      <div class="form-grid">
-        <div class="form-field checkbox full">
-          <input type="checkbox" id="ghAutoPublish" />
-          <label for="ghAutoPublish">启用自动发布（保存后提交并触发 Actions；不勾选也可以手动发布）</label>
-        </div>
-        <div class="form-field checkbox full">
-          <input type="checkbox" id="ghConvertSyntax" checked />
-          <label for="ghConvertSyntax">发布时转换旧版扩展语法为兼容 HTML（仅影响老文档，新版已直接写入内联 HTML）</label>
-        </div>
-        <div class="form-field"><label for="ghOwner">Repository Owner</label><input type="text" id="ghOwner" placeholder="例如 octocat" /></div>
-        <div class="form-field"><label for="ghRepo">Repository Name</label><input type="text" id="ghRepo" placeholder="例如 my-docs" /></div>
-        <div class="form-field"><label for="ghBranch">Branch</label><input type="text" id="ghBranch" placeholder="main" /></div>
-        <div class="form-field"><label for="ghPrefix">仓库内目标目录</label><input type="text" id="ghPrefix" placeholder="docs" /></div>
-        <div class="form-field full"><label for="ghToken">Access Token（需仓库写权限：经典 Token 勾 repo/public_repo；细粒度 Token 给 Contents 读写并授权该仓库）</label><input type="password" id="ghToken" placeholder="ghp_ 或 github_pat_..." /></div>
-        <div class="form-field"><label for="ghWorkflow">Workflow 文件</label><input type="text" id="ghWorkflow" placeholder="deploy.yml" /></div>
-        <div class="form-field"><label for="ghWorkflowRef">Workflow Ref（留空同 Branch）</label><input type="text" id="ghWorkflowRef" placeholder="main" /></div>
-        <div class="form-field full"><label for="ghMessage">提交信息模板（支持 {file} / {path}）</label><input type="text" id="ghMessage" placeholder="docs: update {file}" /></div>
-        <div class="form-field full"><label for="ghSiteUrl">站点地址（发布后可一键打开；留空自动用 GitHub Pages 地址）</label><input type="text" id="ghSiteUrl" placeholder="https://docs.example.com 或 https://owner.github.io/repo/" /></div>
-        <div class="form-field full gh-check-row">
-          <button class="btn" id="btnCheckGithub" type="button">测试连接与权限</button>
-          <span class="gh-check-status" id="ghCheckStatus"></span>
-        </div>
-        <div class="gh-check-result full" id="ghCheckResult" hidden></div>
-        <div class="note warn full">
-          <svg class="icon"><use href="#i-help"></use></svg>
-          <span>Token 属于敏感信息，请勿把生成的 config.json 上传或分享。若系统不支持加密，应用会在日志中给出警告。</span>
-        </div>
-      </div>
-      <div class="settings-section-title full">更新检查</div>
-      <div class="form-grid">
-        <div class="form-field full"><label for="updateRepo">发布仓库（owner/repo，例如 DOIT008/yuque-kb）</label><input type="text" id="updateRepo" placeholder="留空则不检查更新" /></div>
-        <div class="form-field checkbox full"><input type="checkbox" id="updateEnabled" /><label for="updateEnabled">允许检查更新（仅手动触发时联网）</label></div>
-      </div>
-      <div class="modal-actions">
-        <button class="btn" id="btnSettingsCancel">取消</button>
-        <button class="btn primary" id="btnSettingsSave">保存设置</button>
       </div>
     </div>
   </div>

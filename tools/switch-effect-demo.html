@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文档切换效果 · 方案 Demo（知序）</title>
+<style>
+  :root {
+    --bg: #e9edf2;
+    --panel: #ffffff;
+    --line: #d7dee7;
+    --text: #2b3440;
+    --soft: #6a7787;
+    --accent: #586f85;
+    --accent-strong: #3f556b;
+    --paper: #f5f7f8;
+    --ink: #2e343b;
+    --hair: #dfe5ea;
+    --laid: rgba(120, 140, 160, .055);
+    --sem-tip: #2b7a58;
+    --sem-info: #35699f;
+    --sem-warning: #a56718;
+    --sem-danger: #b53f35;
+    --mono: Consolas, "SF Mono", "Cascadia Mono", monospace;
+    --demo-font: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 22px 26px 32px; background: var(--bg); color: var(--text);
+    font: 13px/1.6 "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+  .top { max-width: 1420px; margin: 0 auto 18px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .top h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .01em; }
+  .top .tag { font-size: 11px; padding: 2px 8px; border: 1px solid #c8d2de; color: var(--accent-strong); background: #f7f9fb; }
+  .top .hint { color: var(--soft); font-size: 12px; }
+  .layout { max-width: 1420px; margin: 0 auto; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .side { background: var(--panel); border: 1px solid var(--line); padding: 16px 16px 18px; }
+  .side h2 { margin: 0 0 10px; font-size: 13px; font-weight: 700; }
+  .side h2 + h2 { margin-top: 20px; }
+  .side p { margin: 0 0 10px; color: var(--soft); font-size: 12px; line-height: 1.7; }
+  .opt { display: block; width: 100%; text-align: left; border: 1px solid var(--line); background: #fbfcfd;
+    padding: 9px 11px; margin-bottom: 8px; cursor: pointer; color: var(--text); transition: border-color .15s, background .15s; }
+  .opt:hover { border-color: #aebdcc; }
+  .opt.active { border-color: var(--accent-strong); background: #f1f5f9; box-shadow: inset 3px 0 0 var(--accent-strong); }
+  .opt b { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  .opt small { display: block; margin-top: 3px; color: var(--soft); font-size: 11.5px; line-height: 1.55; }
+  .rec { font-size: 10px; padding: 1px 5px; background: var(--accent-strong); color: #fff; font-weight: 600; }
+  .nav-btns { display: flex; gap: 8px; margin: 12px 0 4px; }
+  .btn { flex: 1; height: 34px; border: 1px solid var(--accent-strong); background: var(--accent-strong); color: #fff;
+    font: 600 12.5px/1 "Microsoft YaHei", sans-serif; cursor: pointer; }
+  .btn.ghost { background: #fff; color: var(--accent-strong); }
+  .btn:hover { opacity: .9; }
+  .sel { width: 100%; height: 34px; border: 1px solid var(--line); background: #fff; color: var(--text); padding: 0 8px; font: 12.5px inherit; }
+  .note { border-left: 3px solid var(--accent); background: #f3f6f9; padding: 8px 10px; font-size: 11.5px; color: var(--soft); line-height: 1.7; }
+  .stage-wrap { background: var(--panel); border: 1px solid var(--line); padding: 14px; }
+  .stage-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 12px; color: var(--soft); }
+  .stage-bar b { color: var(--text); }
+  .stage { position: relative; overflow: hidden; border: 1px solid var(--hair); background: var(--paper); }
+  .paper {
+    position: relative; z-index: 1; min-height: 660px; padding: 48px 56px 48px;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(90deg, transparent 0 10px, rgba(120,140,160,.08) 11px, rgba(255,255,255,.22) 13px, transparent 15px),
+      repeating-linear-gradient(0deg, transparent 0 7px, var(--laid) 7px 8px);
+    color: var(--ink); font-family: var(--demo-font);
+    width: calc(100% - 32px); max-width: 760px; margin: 16px auto;
+  }
+  .paper.ghost { position: absolute; inset: 16px auto auto 50%; transform: translateX(-50%); margin: 0; z-index: 2; pointer-events: none; }
+  .meta { font-size: 11px; letter-spacing: .06em; color: #8a97a5; margin-bottom: 22px; }
+  .paper h1 { font-size: 1.9em; font-weight: 700; text-align: center; margin: 0 0 1.1em; letter-spacing: .02em; }
+  .paper h1::after { content: ''; display: block; width: 44px; height: 2px; background: var(--accent); margin: .7em auto 0; }
+  .paper h2 { font-size: 1.16em; font-weight: 650; margin: 1.9em 0 .7em; padding-top: .6em; border-top: 1px solid var(--hair); }
+  .paper h2::before { content: ''; display: none; }
+  .paper h2.auto-num::before { content: counter(demo-ch, decimal-leading-zero) '.'; display: inline; font-size: .76em; font-weight: 500; color: var(--accent); margin-right: .55em; }
+  .paper { counter-reset: demo-ch; }
+  .paper h2:not(.manual-chapter) { counter-increment: demo-ch; }
+  .paper p { margin: 0 0 1em; line-height: 1.9; }
+  .paper code { font-family: var(--mono); font-size: .88em; padding: .04em .34em; border: 1px solid var(--hair); background: rgba(120,140,160,.07); color: var(--accent-strong); }
+  .paper blockquote { margin: 1.2em 0; padding: .3em 0 .3em 1.1em; border-left: 3px solid var(--accent); background: rgba(120,140,160,.05); color: #48545f; }
+  .paper blockquote p { margin: 0; }
+  .admonition { margin: 14px 0; padding: 11px 14px 10px; border: 1px solid var(--bar); border-radius: 6px; background: var(--bg-adm); color: var(--ink); }
+  .admonition.tip { --bar: color-mix(in srgb, var(--sem-tip) 42%, var(--paper)); --bar-text: color-mix(in srgb, var(--sem-tip) 86%, var(--ink)); --bg-adm: color-mix(in srgb, var(--sem-tip) 8%, var(--paper)); }
+  .admonition.info { --bar: color-mix(in srgb, var(--sem-info) 42%, var(--paper)); --bar-text: color-mix(in srgb, var(--sem-info) 86%, var(--ink)); --bg-adm: color-mix(in srgb, var(--sem-info) 8%, var(--paper)); }
+  .admonition.warning { --bar: color-mix(in srgb, var(--sem-warning) 44%, var(--paper)); --bar-text: color-mix(in srgb, var(--sem-warning) 86%, var(--ink)); --bg-adm: color-mix(in srgb, var(--sem-warning) 9%, var(--paper)); }
+  .admonition.danger { --bar: color-mix(in srgb, var(--sem-danger) 42%, var(--paper)); --bar-text: color-mix(in srgb, var(--sem-danger) 86%, var(--ink)); --bg-adm: color-mix(in srgb, var(--sem-danger) 8%, var(--paper)); }
+  .admonition-title { font-weight: 650; color: var(--bar-text); margin-bottom: 4px; }
+  .admonition-title::before { content: ''; display: inline-block; width: 11px; height: 11px; background: currentColor; margin-right: 7px; vertical-align: -1px; }
+  .admonition.tip .admonition-title::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .admonition.info .admonition-title::before { border-radius: 50%; }
+  .admonition.warning .admonition-title::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .admonition.danger .admonition-title::before { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+  .codebox { position: relative; margin: 16px 0; border: 1px solid var(--hair); background: rgba(120,140,160,.05); }
+  .codebox .title { padding: 7px 12px; border-bottom: 1px solid var(--hair); font-size: 11.5px; color: var(--accent-strong); font-weight: 600; }
+  .codebox pre { margin: 0; padding: 12px 14px; font: 12.5px/1.85 var(--mono); color: #3a4654; overflow-x: auto; }
+  .codebox .lang { position: absolute; right: 10px; bottom: 8px; font: 11px var(--mono); color: #8b98a6; }
+  .paper table { width: 100%; display: table; table-layout: auto; border-collapse: collapse; margin: 1.4em 0; border-top: 1.5px solid var(--accent-strong); border-bottom: 1.5px solid var(--accent-strong); }
+  .paper th, .paper td { padding: .5em .9em; border: 0; border-bottom: 1px solid var(--hair); text-align: left; }
+  .paper th { border-bottom: 1.2px solid var(--accent-strong); color: var(--accent-strong); font-weight: 600; }
+  .paper tbody tr:last-child td { border-bottom: 0; }
+  .editor-strip { margin-top: 14px; border: 1px solid var(--line); background: #1f2630; color: #d7e2ee; padding: 10px 14px; font: 12px/1.8 var(--mono); }
+  .editor-strip span { color: #7f91a5; }
+  .editor-strip b { color: #93c5fd; font-weight: 400; }
+
+  /* A · 纸页横移（无 3D、无旋转、无透视） */
+  .fx-slide.out-next { animation: slideOutNext 170ms ease-in both; }
+  .fx-slide.out-prev { animation: slideOutPrev 170ms ease-in both; }
+  .anim-in-next { animation: slideInNext 300ms cubic-bezier(.22,.8,.24,1) both; }
+  .anim-in-prev { animation: slideInPrev 300ms cubic-bezier(.22,.8,.24,1) both; }
+  @keyframes slideOutNext { to { transform: translateX(calc(-50% - 24px)); opacity: 0; } }
+  @keyframes slideOutPrev { to { transform: translateX(calc(-50% + 24px)); opacity: 0; } }
+  @keyframes slideInNext { from { transform: translateX(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes slideInPrev { from { transform: translateX(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* B · 墨迹显影 */
+  .fx-ink.out-next, .fx-ink.out-prev { animation: inkOut 140ms ease-out both; }
+  .anim-ink { animation: inkIn 320ms cubic-bezier(.22,.8,.24,1) both; }
+  @keyframes inkOut { to { opacity: 0; } }
+  @keyframes inkIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .paper, .ghost { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>文档切换效果 · 方案 Demo</h1>
+  <span class="tag">方案已正式落地 · 可对照体验</span>
+  <span class="hint">去掉 3D 透视翻页，改用平面内的克制过渡；点「下一篇 / 上一篇」可反复体验</span>
+</div>
+
+<div class="layout">
+  <div class="side">
+    <h2>切换效果</h2>
+    <button class="opt active" data-fx="slide">
+      <b>A · 纸页横移 <span class="rec">推荐</span></b>
+      <small>旧页轻移淡出，新页从对侧 20px 滑入。最像「换过一页纸」，无 3D 眩晕感，方向感明确。</small>
+    </button>
+    <button class="opt" data-fx="ink">
+      <b>B · 墨迹显影</b>
+      <small>旧页淡出，新页由 8px 下方柔和显影。最安静，几乎不抢注意力，适合长时间写作阅读。</small>
+    </button>
+    <div class="nav-btns">
+      <button class="btn ghost" id="prev">← 上一篇</button>
+      <button class="btn" id="next">下一篇 →</button>
+    </div>
+
+    <h2>预览字体单独控制（体验）</h2>
+    <p>只改预览页字族，编辑器仍保持等宽；「跟随纸色」为现状，其余为可选字体（标「未安装」的会自动回退同族）。</p>
+    <select class="sel" id="fontSel">
+      <option value="follow">跟随纸色（当前默认）</option>
+      <optgroup label="黑体 · 现代清爽">
+        <option value="yahei" data-check="Microsoft YaHei">微软雅黑 · Microsoft YaHei</option>
+        <option value="notosans" data-check="Noto Sans SC">思源黑体 · Noto Sans SC</option>
+        <option value="pingfang" data-check="PingFang SC">苹方 · PingFang SC</option>
+        <option value="dengxian" data-check="DengXian">等线 · DengXian</option>
+        <option value="simhei" data-check="SimHei">黑体 · SimHei</option>
+        <option value="stxihei" data-check="STXihei">华文细黑 · STXihei</option>
+      </optgroup>
+      <optgroup label="宋体 · 书卷印刷">
+        <option value="song" data-check="SimSun">宋体 · SimSun</option>
+        <option value="notoserif" data-check="Noto Serif SC">思源宋体 · Noto Serif SC</option>
+        <option value="stsong" data-check="STSong">华文宋体 · STSong</option>
+        <option value="fang" data-check="FangSong">仿宋 · FangSong</option>
+      </optgroup>
+      <optgroup label="楷体 · 手写温润">
+        <option value="lxgw" data-check="LXGW WenKai">霞鹜文楷 · LXGW WenKai</option>
+        <option value="kai" data-check="KaiTi">楷体 · KaiTi</option>
+        <option value="stkaiti" data-check="STKaiti">华文楷体 · STKaiti</option>
+      </optgroup>
+      <optgroup label="系统">
+        <option value="system">系统默认 UI 字体</option>
+      </optgroup>
+    </select>
+    <p id="fontAvail" style="margin-top:6px;font-size:11px;color:var(--soft)"></p>
+    <p style="margin-top:6px">建议优先级：<b>用户显式字体 &gt; 纸色自带字族 &gt; 阅读风格默认</b>；选「跟随纸色」即完全保持现在 15 组纸色各自字族的行为，配置存 <code>editor.previewFont</code>。</p>
+    <div class="note">本页同时演示：手写编号标题「12」前不再多出自动编号；提示块去掉左侧粗色块，改为 1px 语义细线 border + 6px 圆角，其余容器仍保持直角。</div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="stage-bar"><span id="docLabel"><b>文档 1 / 3</b> · Three.js 排错笔记</span><span id="fxLabel">效果 A · 纸页横移</span></div>
+    <div class="stage" id="stage">
+      <article class="paper" id="paper"></article>
+    </div>
+    <div class="editor-strip"><span>editor (等宽，不随预览字体变化)</span><br><b>import</b> { OrbitControls } <b>from</b> 'three/addons/controls/OrbitControls.js';</div>
+  </div>
+</div>
+
+<script>
+const DOCS = [
+  {
+    title: 'Three.js 排错笔记',
+    html: `
+      <div class="meta">随笔 · 428 字 · 约 2 分钟 · 更新于 12-25</div>
+      <h1>Three.js 排错笔记</h1>
+      <blockquote><p>语义色由纸面派生，提示块、代码标题与折叠块都能一眼认出，同时保留每组纸色的专属线型。</p></blockquote>
+      <h2>11 环境准备</h2>
+      <p>先确认构建工具与依赖版本一致，再排查运行时报错。</p>
+      <h2 class="manual-chapter" style="counter-set: demo-ch 12">12 找不到某个 addon 模块</h2>
+      <p>检查导入路径是不是 <code>three/addons/...</code>：</p>
+      <div class="codebox"><div class="title">main.js</div><pre>// ✓ 正确
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ✗ 错误
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';</pre><span class="lang">ts</span></div>
+      <p>用 importmap 时必须配好 <code>three/addons/</code> 的映射（第 2 章）。</p>
+      <div class="admonition tip"><div class="admonition-title">最后的建议</div><div>遇到问题时，先把代码简化到最小可复现——只留一个立方体、一盏灯。能跑通再一块块加回去，问题自然定位。</div></div>
+      <table><thead><tr><th>项目</th><th>状态</th></tr></thead><tbody><tr><td>字族同步</td><td>就绪</td></tr><tr><td>语法辨识</td><td>增强</td></tr></tbody></table>
+    `
+  },
+  {
+    title: '纸色与排印结构',
+    html: `
+      <div class="meta">随笔 · 512 字 · 约 2 分钟 · 更新于 12-25</div>
+      <h1>纸色与排印结构</h1>
+      <blockquote><p>纸色不只是底色，它还决定题头饰线、章节编号、引文线与表格线的气质。</p></blockquote>
+      <h2 class="auto-num">砚边留白</h2>
+      <p>正文与标题统一字族，代码独立等宽；行距与段距由纸色方案统一控制，切换时整页气质一起变化。</p>
+      <div class="admonition info"><div class="admonition-title">版本说明</div><div>本次同步了纸色字族与语义容器配色，浅 / 深纸自动切换。</div></div>
+      <h2 class="auto-num">细线圆角</h2>
+      <p>提示块去掉左侧粗色块，改用 1px 语义细线 border 与 6px 轻圆角；折叠块、代码标题保持直角。</p>
+      <div class="admonition warning"><div class="admonition-title">注意</div><div>夜读暖墨与经典模式下不适用纸色选择。</div></div>
+      <table><thead><tr><th>纸色</th><th>浅 / 深</th><th>专属排版</th></tr></thead><tbody><tr><td>雪雾白</td><td>月影灰</td><td>细题线</td></tr><tr><td>纯白</td><td>纯墨灰</td><td>通栏横线</td></tr></tbody></table>
+    `
+  },
+  {
+    title: '切换动效设计说明',
+    html: `
+      <div class="meta">随笔 · 306 字 · 约 1 分钟 · 更新于 12-25</div>
+      <h1>切换动效设计说明</h1>
+      <blockquote><p>去掉 3D 翻页后，过渡应当服务阅读连续性，而不是成为视觉主角。</p></blockquote>
+      <h2 class="auto-num">三条原则</h2>
+      <p>一、纯平面位移与透明度，不做透视、不做旋转；二、总时长控制在 300–380ms，不拖慢连续翻文档；三、支持 reduced-motion，直接切换不播动画。</p>
+      <div class="admonition danger"><div class="admonition-title">危险</div><div>清空工作区前请先确认备份。</div></div>
+      <h2 class="auto-num">方向感</h2>
+      <p>「下一篇」旧页向左退、新页从右进；「上一篇」相反。上一页与下一页在肌肉记忆里始终有固定方向。</p>
+      <div class="admonition tip"><div class="admonition-title">最后的建议</div><div>设置里提供「无动画 / 纸页横移 / 墨迹显影」三档，默认纸页横移；提示块用 1px 细线 border + 6px 圆角，与直角书页形成柔和层次。</div></div>
+    `
+  }
+];
+
+const FONTS = {
+  follow: '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif',
+  yahei: '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif',
+  notosans: '"Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif',
+  pingfang: '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif',
+  dengxian: '"DengXian", "Microsoft YaHei", sans-serif',
+  simhei: '"SimHei", "Microsoft YaHei", sans-serif',
+  stxihei: '"STXihei", "Microsoft YaHei", "PingFang SC", sans-serif',
+  song: '"SimSun", "Songti SC", "Noto Serif SC", Georgia, serif',
+  notoserif: '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif',
+  stsong: '"STSong", "Songti SC", "SimSun", serif',
+  fang: '"FangSong", "FangSong_GB2312", "Noto Serif SC", serif',
+  lxgw: '"LXGW WenKai", "KaiTi", "STKaiti", "Noto Serif SC", serif',
+  kai: '"KaiTi", "STKaiti", "LXGW WenKai", "Noto Serif SC", serif',
+  stkaiti: '"STKaiti", "KaiTi", "LXGW WenKai", serif',
+  system: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif',
+};
+const FX_NAME = { slide: '效果 A · 纸页横移', ink: '效果 B · 墨迹显影' };
+
+let cur = 0, fx = 'slide';
+const stage = document.getElementById('stage');
+const paper = document.getElementById('paper');
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function setDoc(i) {
+  cur = (i + DOCS.length) % DOCS.length;
+  paper.innerHTML = DOCS[cur].html;
+  document.getElementById('docLabel').innerHTML = `<b>文档 ${cur + 1} / ${DOCS.length}</b> · ${DOCS[cur].title}`;
+}
+function switchTo(i, dir) {
+  stage.querySelectorAll('.ghost').forEach(e => e.remove());
+  if (reduce.matches) { setDoc(i); return; }
+  const ghost = paper.cloneNode(true);
+  ghost.removeAttribute('id');
+  ghost.style.width = paper.getBoundingClientRect().width + 'px';
+  ghost.classList.add('ghost', 'fx-' + fx, dir > 0 ? 'out-next' : 'out-prev');
+  stage.appendChild(ghost);
+  setDoc(i);
+  paper.classList.remove('anim-in-next', 'anim-in-prev', 'anim-ink');
+  if (fx === 'slide') paper.classList.add(dir > 0 ? 'anim-in-next' : 'anim-in-prev');
+  else paper.classList.add('anim-ink');
+  setTimeout(() => stage.querySelectorAll('.ghost').forEach(e => e.remove()), 430);
+}
+
+document.querySelectorAll('.opt').forEach(btn => btn.addEventListener('click', () => {
+  fx = btn.dataset.fx;
+  document.querySelectorAll('.opt').forEach(b => b.classList.toggle('active', b === btn));
+  document.getElementById('fxLabel').textContent = FX_NAME[fx];
+}));
+document.getElementById('prev').addEventListener('click', () => switchTo(cur - 1, -1));
+document.getElementById('next').addEventListener('click', () => switchTo(cur + 1, 1));
+document.getElementById('fontSel').addEventListener('change', e => {
+  document.documentElement.style.setProperty('--demo-font', FONTS[e.target.value]);
+});
+// 标注本机未安装的字体，避免切换后误以为没生效
+const availCtx = document.createElement('canvas').getContext('2d');
+const availBases = ['monospace', 'sans-serif', 'serif'];
+const availSample = 'mmmmmmmmmmlliWWW@# 知序排版测试';
+function fontInstalled(name) {
+  return availBases.some(base => {
+    availCtx.font = '72px ' + base;
+    const b = availCtx.measureText(availSample).width;
+    availCtx.font = '72px "' + name + '", ' + base;
+    return Math.abs(availCtx.measureText(availSample).width - b) > 0.3;
+  });
+}
+const availNames = [];
+document.querySelectorAll('#fontSel option[data-check]').forEach(opt => {
+  if (fontInstalled(opt.dataset.check)) availNames.push(opt.dataset.check);
+  else opt.textContent += '（未安装 · 回退）';
+});
+document.getElementById('fontAvail').textContent = '本机可用：' + (availNames.join('、') || '仅系统默认字体');
+setDoc(0);
+</script>
+</body>
+</html>

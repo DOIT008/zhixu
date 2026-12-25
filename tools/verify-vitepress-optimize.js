@@ -46,7 +46,8 @@ const source = [
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
   await page.addInitScript(() => {
-    const config = { editor: { viewMode: 'split', theme: 'light' }, workspace: '' };
+    // 本套件校验 VitePress 经典排版一致性，显式使用 classic 阅读风格
+    const config = { editor: { viewMode: 'split', theme: 'light', readingStyle: 'classic' }, workspace: '' };
     window.__TAURI__ = {
       core: { invoke: (rawName, payload) => {
         const n = (payload && payload.name) || rawName;

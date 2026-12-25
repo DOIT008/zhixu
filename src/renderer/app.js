@@ -261,6 +261,9 @@
     if (tabId === state.activeTabId) return;
     const target = state.tabs.find((tab) => tab.id === tabId);
     if (!target) return;
+    const oldIdx = state.tabs.findIndex((tab) => tab.id === state.activeTabId);
+    const newIdx = state.tabs.findIndex((tab) => tab.id === tabId);
+    capturePageTurn();
     syncActiveTab();
     state.activeTabId = tabId;
     state.currentFile = target.path;
@@ -276,6 +279,7 @@
     updateGutter();
     updateHighlight();
     schedulePreview();
+    playPageTurn(newIdx < oldIdx ? 'back' : 'in');
     renderTabs();
     requestAnimationFrame(() => {
       editor.scrollTop = target.scrollTop || 0;
@@ -662,6 +666,317 @@
     document.documentElement.style.setProperty('--preview-max-width', cssValue);
   }
 
+  // 阅读风格：scroll / modern / manuscript / night 四套书刊排版 + classic 原 VitePress 排版。
+  // 仅给 body 加一个 class，具体纸页/字体/排版由 styles.css 末尾的覆盖层实现。
+  const READING_STYLES = ['scroll', 'modern', 'manuscript', 'night', 'classic'];
+  // 纸张色方案：浅色纸 × 深色纸成对，随亮/暗主题自动取对应纸面
+  // 纸张色 × 专属排版：15 组浅色纸 × 深色纸，随亮/暗主题自动取用；单字族（代码除外）
+  // 纸张色 × 专属排版：15 组浅色纸 × 深色纸，随亮/暗主题自动取用；单字族由阅读风格决定
+  const PAPER_COLORS = {
+    rouhe: {
+      num:"01", name:"柔和暖白", darkName:"暖雾墨", light:"#FAFAF8", dark:"#232527", badge:"最简洁耐看",
+      desc:"近乎纯白的暖白，书卷感最淡、最亮。", layout:"编辑部清样", layoutDesc:"居中细线题头，01 / 等宽眉标章节，浅底细线提示块，行距 1.9", font:"sans",
+      lightVars: { paper:"#fafaf8", ink:"#353431", accent:"#b5a999", strong:"#8d8070", hair:"rgba(140,130,115,.15)", laid:"rgba(140,130,115,.011)", spine:"rgba(120,110,95,.05)", soft:"rgba(181,169,153,.05)", alt:"#f2f1ee" },
+      darkVars: { paper:"#232527", ink:"#e5e4e1", accent:"#9d9689", strong:"#c2bbae", hair:"rgba(220,215,205,.14)", laid:"rgba(220,215,205,.014)", spine:"rgba(0,0,0,.28)", soft:"rgba(157,150,137,.09)", alt:"#2c2f32" },
+    },
+    ziran: {
+      num:"02", name:"自然米白", darkName:"米岩灰", light:"#F7F6F2", dark:"#282723", badge:"最适合长期阅读",
+      desc:"带一点自然米调的白，比柔和暖白更沉稳。", layout:"书卷长读", layoutDesc:"居中题头 + 短金线，左竖线章节，首行缩进 2em，行距 2.02", font:"serif",
+      lightVars: { paper:"#f7f6f2", ink:"#36322b", accent:"#a99a78", strong:"#7f704f", hair:"rgba(150,135,100,.15)", laid:"rgba(150,135,100,.012)", spine:"rgba(130,115,82,.06)", soft:"rgba(169,154,120,.05)", alt:"#efede5" },
+      darkVars: { paper:"#282723", ink:"#e6e2d7", accent:"#b8a782", strong:"#dbcbab", hair:"rgba(225,212,180,.14)", laid:"rgba(225,212,180,.015)", spine:"rgba(0,0,0,.28)", soft:"rgba(184,167,130,.09)", alt:"#32312c" },
+    },
+    qingleng: {
+      num:"03", name:"清透冷白", darkName:"冷石黑", light:"#F5F6F7", dark:"#22272B", badge:"",
+      desc:"微冷调白纸，配灰蓝色标，与暗色玻璃外框最搭。", layout:"冷调技术文档", layoutDesc:"左对齐标题配 2px 底线，§01 编号章节，全框细线表格，行距 1.82", font:"sans",
+      lightVars: { paper:"#f5f6f7", ink:"#2d3238", accent:"#7d91a3", strong:"#52697f", hair:"rgba(100,125,150,.15)", laid:"rgba(100,125,150,.011)", spine:"rgba(80,105,130,.05)", soft:"rgba(125,145,163,.05)", alt:"#eceef0" },
+      darkVars: { paper:"#22272b", ink:"#e1e7ec", accent:"#8fa8bd", strong:"#b8cde0", hair:"rgba(190,215,235,.14)", laid:"rgba(190,215,235,.015)", spine:"rgba(0,0,0,.28)", soft:"rgba(143,168,189,.09)", alt:"#2c333a" },
+    },
+    danya: {
+      num:"04", name:"淡雅纸黄", darkName:"古纸墨", light:"#F3F1EB", dark:"#2A2823", badge:"",
+      desc:"六色里纸味最足的一档，浅浅的米黄，接近纸浆本色。", layout:"纸浆手记", layoutDesc:"双线题头，「一、」中文数字章节配底线，引文上下细线，行距 1.98", font:"fang",
+      lightVars: { paper:"#f3f1eb", ink:"#352f24", accent:"#b59b6b", strong:"#8a7448", hair:"rgba(155,132,86,.16)", laid:"rgba(155,132,86,.013)", spine:"rgba(135,112,68,.06)", soft:"rgba(181,155,107,.05)", alt:"#eae6da" },
+      darkVars: { paper:"#2a2823", ink:"#e9e3d4", accent:"#c7b087", strong:"#e2cfa9", hair:"rgba(230,210,175,.14)", laid:"rgba(230,210,175,.015)", spine:"rgba(0,0,0,.28)", soft:"rgba(199,176,135,.09)", alt:"#35332c" },
+    },
+    jijian: {
+      num:"05", name:"极简雾白", darkName:"雾石灰", light:"#F8F9F8", dark:"#232728", badge:"最清爽现代",
+      desc:"中性雾白，几乎不偏色，配灰青细标，极简克制。", layout:"极简主义排印", layoutDesc:"无眉标无序号，大字距标题 + 一条细线，纯留白分段，无框表格", font:"sans",
+      lightVars: { paper:"#f8f9f8", ink:"#2f3433", accent:"#87958f", strong:"#5c6c66", hair:"rgba(110,130,122,.15)", laid:"rgba(110,130,122,.010)", spine:"rgba(90,110,102,.05)", soft:"rgba(135,149,143,.04)", alt:"#eff1ef" },
+      darkVars: { paper:"#232728", ink:"#e3e8e5", accent:"#9db0a8", strong:"#c5d4cd", hair:"rgba(205,222,215,.13)", laid:"rgba(205,222,215,.012)", spine:"rgba(0,0,0,.28)", soft:"rgba(157,176,168,.08)", alt:"#2d3233" },
+    },
+    nuanhui: {
+      num:"06", name:"高级暖灰", darkName:"深暖灰", light:"#F6F4F0", dark:"#252422", badge:"最有高级感",
+      desc:"低饱和暖灰纸，压得住强光，长时间阅读最不刺眼。", layout:"杂志专栏", layoutDesc:"左对齐大标题 + 眉标，01 — 章节横线，首字下沉，斜体引文配细金线", font:"serif",
+      lightVars: { paper:"#f6f4f0", ink:"#34302b", accent:"#9b8e7b", strong:"#756855", hair:"rgba(130,118,98,.15)", laid:"rgba(130,118,98,.011)", spine:"rgba(110,98,80,.05)", soft:"rgba(155,142,123,.05)", alt:"#edeae3" },
+      darkVars: { paper:"#252422", ink:"#e7e2d8", accent:"#b3a48c", strong:"#d5c7b0", hair:"rgba(225,212,190,.14)", laid:"rgba(225,212,190,.014)", spine:"rgba(0,0,0,.28)", soft:"rgba(179,164,140,.09)", alt:"#302e2b" },
+    },
+    xuewu: {
+      num:"07", name:"雪雾白", darkName:"月影灰", light:"#F5F7F8", dark:"#222831", badge:"重点推荐",
+      desc:"轻微蓝灰倾向，干净而不冰冷。很适合现代技术写作软件。", layout:"现代技术写作", layoutDesc:"居中细线题头，01. 蓝灰数字章节，浅底细左边框提示，行距 1.92", font:"sans",
+      lightVars: { paper:"#f5f7f8", ink:"#2e343b", accent:"#7f93a6", strong:"#586f85", hair:"rgba(90,110,130,.14)", laid:"rgba(90,110,130,.012)", spine:"rgba(70,90,110,.06)", soft:"rgba(127,147,166,.05)", alt:"#edf0f2" },
+      darkVars: { paper:"#222831", ink:"#e1e6eb", accent:"#8fa8bf", strong:"#b3c6d8", hair:"rgba(190,210,230,.14)", laid:"rgba(190,210,230,.016)", spine:"rgba(0,0,0,.28)", soft:"rgba(143,168,191,.09)", alt:"#2c3440" },
+    },
+    yunduo: {
+      num:"08", name:"云朵白", darkName:"雾霾蓝", light:"#F9FAFA", dark:"#263440", badge:"",
+      desc:"清透、安静，有一点柔和未来主义的气息。", layout:"轻盈未来感", layoutDesc:"渐变细线题头，居中短横章节，圆角淡蓝引文，极简横线表格", font:"sans",
+      lightVars: { paper:"#f9fafa", ink:"#2c353d", accent:"#7a97ab", strong:"#51758e", hair:"rgba(90,120,145,.14)", laid:"rgba(90,120,145,.012)", spine:"rgba(70,100,125,.06)", soft:"rgba(122,151,171,.05)", alt:"#eff2f4" },
+      darkVars: { paper:"#263440", ink:"#e0e8ee", accent:"#8fb0c6", strong:"#b4cde0", hair:"rgba(190,215,232,.14)", laid:"rgba(190,215,232,.016)", spine:"rgba(0,0,0,.28)", soft:"rgba(143,176,198,.09)", alt:"#314252" },
+    },
+    yangpi: {
+      num:"09", name:"羊皮白", darkName:"深岩灰", light:"#F4F2EC", dark:"#292A28", badge:"最适合长期阅读",
+      desc:"偏书籍编辑美学，适合长篇文章、知识整理和阅读。", layout:"书籍编辑美学", layoutDesc:"双线题头，Chapter 01 章节眉标 + 双线左竖线，双线引文，三线表", font:"serif",
+      lightVars: { paper:"#f4f2ec", ink:"#37342c", accent:"#b4a68a", strong:"#8b7d62", hair:"rgba(145,132,105,.15)", laid:"rgba(145,132,105,.012)", spine:"rgba(125,112,85,.06)", soft:"rgba(180,166,138,.05)", alt:"#edeae1" },
+      darkVars: { paper:"#292a28", ink:"#e8e3d7", accent:"#c2b294", strong:"#dfceb0", hair:"rgba(225,210,180,.14)", laid:"rgba(225,210,180,.016)", spine:"rgba(0,0,0,.28)", soft:"rgba(194,178,148,.09)", alt:"#343632" },
+    },
+    yinshuang: {
+      num:"10", name:"银霜白", darkName:"银石灰", light:"#F2F4F5", dark:"#272C31", badge:"",
+      desc:"中性、理性、极简，比较接近高端专业软件的气质。", layout:"专业软件手册", layoutDesc:"左对齐标题 + 顶部 2px 色条，01 编号章节配底线，全框细线表格", font:"sans",
+      lightVars: { paper:"#f2f4f5", ink:"#2f3539", accent:"#93a1aa", strong:"#687a85", hair:"rgba(110,125,135,.15)", laid:"rgba(110,125,135,.012)", spine:"rgba(90,105,115,.06)", soft:"rgba(147,161,170,.05)", alt:"#e9edf0" },
+      darkVars: { paper:"#272c31", ink:"#e2e6ea", accent:"#9fb0bb", strong:"#c2d0d9", hair:"rgba(200,215,225,.14)", laid:"rgba(200,215,225,.016)", spine:"rgba(0,0,0,.28)", soft:"rgba(159,176,187,.09)", alt:"#323940" },
+    },
+    bohe: {
+      num:"11", name:"薄荷雾白", darkName:"森林墨灰", light:"#F3F7F4", dark:"#222B27", badge:"最有个性",
+      desc:"一点点自然绿调，清新但不鲜艳，具有独特辨识度。", layout:"自然清雅笺", layoutDesc:"宽字距题头，壹 / 贰 中文数字章节，圆角浅绿引文，行距 2.02", font:"kai",
+      lightVars: { paper:"#f3f7f4", ink:"#2c3732", accent:"#8aae9b", strong:"#5e8872", hair:"rgba(95,135,112,.14)", laid:"rgba(95,135,112,.012)", spine:"rgba(75,115,92,.06)", soft:"rgba(138,174,155,.05)", alt:"#eaf1ec" },
+      darkVars: { paper:"#222b27", ink:"#dfe9e3", accent:"#9ac4ae", strong:"#bfe0ce", hair:"rgba(190,225,205,.14)", laid:"rgba(190,225,205,.016)", spine:"rgba(0,0,0,.28)", soft:"rgba(154,196,174,.09)", alt:"#2d3933" },
+    },
+    xiangbin: {
+      num:"12", name:"香槟白", darkName:"午夜咖灰", light:"#F7F4EE", dark:"#2B2926", badge:"最有高级感",
+      desc:"暖调高级感，适合喜欢柔和、温润、不冰冷的用户。", layout:"温润典藏", layoutDesc:"双细线题头，Ⅰ. 罗马数字章节配琥珀竖线，首字下沉，行距 1.98", font:"serif",
+      lightVars: { paper:"#f7f4ee", ink:"#38332b", accent:"#c2ae8d", strong:"#9a8463", hair:"rgba(155,135,100,.15)", laid:"rgba(155,135,100,.012)", spine:"rgba(135,115,80,.06)", soft:"rgba(194,174,141,.05)", alt:"#f0ebe1" },
+      darkVars: { paper:"#2b2926", ink:"#e9e2d5", accent:"#cbb694", strong:"#e4d1b0", hair:"rgba(230,210,180,.14)", laid:"rgba(230,210,180,.016)", spine:"rgba(0,0,0,.28)", soft:"rgba(203,182,148,.09)", alt:"#37342f" },
+    },
+    jiguang: {
+      num:"13", name:"极光雾白", darkName:"深空蓝灰", light:"#F5F7FA", dark:"#202936", badge:"",
+      desc:"带有一点深空科技感，但仍然克制，适合开发者知识库。", layout:"开发者知识库", layoutDesc:"// 知序 等宽眉标，01 // 章节，代码块左蓝线，斑马纹表格", font:"sans",
+      lightVars: { paper:"#f5f7fa", ink:"#2c3440", accent:"#8599b8", strong:"#5c749c", hair:"rgba(95,120,155,.14)", laid:"rgba(95,120,155,.012)", spine:"rgba(75,100,135,.06)", soft:"rgba(133,153,184,.05)", alt:"#ebf0f7" },
+      darkVars: { paper:"#202936", ink:"#e1e7f0", accent:"#94accf", strong:"#bbcde8", hair:"rgba(195,215,240,.14)", laid:"rgba(195,215,240,.016)", spine:"rgba(0,0,0,.28)", soft:"rgba(148,172,207,.09)", alt:"#2b3748" },
+    },
+    zhenzhu: {
+      num:"14", name:"珍珠白", darkName:"石墨黑灰", light:"#F7F7F5", dark:"#1F2122", badge:"最简洁耐看",
+      desc:"纯粹、克制、经典，几乎没有明显色彩倾向。", layout:"经典报刊排印", layoutDesc:"上下双细线题头，「一、」加粗章节 + 全宽细线，首行缩进，粗左线引文", font:"serif",
+      lightVars: { paper:"#f7f7f5", ink:"#313332", accent:"#9da4a0", strong:"#737c77", hair:"rgba(115,125,120,.15)", laid:"rgba(115,125,120,.011)", spine:"rgba(95,105,100,.05)", soft:"rgba(157,164,160,.04)", alt:"#eeefed" },
+      darkVars: { paper:"#1f2122", ink:"#e3e5e3", accent:"#a8b0ac", strong:"#ccd3cf", hair:"rgba(210,220,215,.14)", laid:"rgba(210,220,215,.014)", spine:"rgba(0,0,0,.28)", soft:"rgba(168,176,172,.09)", alt:"#2a2d2e" },
+    },
+    chunbai: {
+      num:"15", name:"纯白", darkName:"纯墨灰", light:"#FFFFFF", dark:"#1C1E20", badge:"新增 · 纯白",
+      desc:"不掺任何底色的一张白纸，只靠字重、留白与细线建立秩序。", layout:"纯白无饰", layoutDesc:"题头零装饰，粗标题 + 24px 呼吸，极淡灰底提示，仅横线表格", font:"sans",
+      lightVars: { paper:"#ffffff", ink:"#25282c", accent:"#9aa3ad", strong:"#6d7782", hair:"rgba(110,120,130,.13)", laid:"rgba(110,120,130,.008)", spine:"rgba(90,100,110,.04)", soft:"rgba(154,163,173,.04)", alt:"#f6f7f8" },
+      darkVars: { paper:"#1c1e20", ink:"#e6e8eb", accent:"#96a1ac", strong:"#bcc5cf", hair:"rgba(210,218,226,.13)", laid:"rgba(210,218,226,.012)", spine:"rgba(0,0,0,.28)", soft:"rgba(150,161,172,.08)", alt:"#26292c" },
+    },
+  };
+  // 预览字体：仅覆盖预览页 --decor-font，编辑器仍为等宽；优先级高于纸色自带字族
+  const PREVIEW_FONTS = {
+    follow: { label: '跟随纸色（默认）', stack: '' },
+    yahei: { label: '微软雅黑 · Microsoft YaHei', stack: '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif', check: 'Microsoft YaHei' },
+    notosans: { label: '思源黑体 · Noto Sans SC', stack: '"Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif', check: 'Noto Sans SC' },
+    pingfang: { label: '苹方 · PingFang SC', stack: '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif', check: 'PingFang SC' },
+    dengxian: { label: '等线 · DengXian', stack: '"DengXian", "Microsoft YaHei", sans-serif', check: 'DengXian' },
+    simhei: { label: '黑体 · SimHei', stack: '"SimHei", "Microsoft YaHei", sans-serif', check: 'SimHei' },
+    stxihei: { label: '华文细黑 · STXihei', stack: '"STXihei", "Microsoft YaHei", "PingFang SC", sans-serif', check: 'STXihei' },
+    song: { label: '宋体 · SimSun', stack: '"SimSun", "Songti SC", "Noto Serif SC", Georgia, serif', check: 'SimSun' },
+    notoserif: { label: '思源宋体 · Noto Serif SC', stack: '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif', check: 'Noto Serif SC' },
+    stsong: { label: '华文宋体 · STSong', stack: '"STSong", "Songti SC", "SimSun", serif', check: 'STSong' },
+    fang: { label: '仿宋 · FangSong', stack: '"FangSong", "FangSong_GB2312", "Noto Serif SC", serif', check: 'FangSong' },
+    lxgw: { label: '霞鹜文楷 · LXGW WenKai', stack: '"LXGW WenKai", "KaiTi", "STKaiti", "Noto Serif SC", serif', check: 'LXGW WenKai' },
+    kai: { label: '楷体 · KaiTi', stack: '"KaiTi", "STKaiti", "LXGW WenKai", "Noto Serif SC", serif', check: 'KaiTi' },
+    stkaiti: { label: '华文楷体 · STKaiti', stack: '"STKaiti", "KaiTi", "LXGW WenKai", serif', check: 'STKaiti' },
+    system: { label: '系统默认 UI 字体', stack: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif' },
+  };
+  function applyPreviewFont(key) {
+    const opt = PREVIEW_FONTS[key];
+    if (opt && opt.stack && key !== 'follow') {
+      document.body.dataset.previewFont = key;
+      document.documentElement.style.setProperty('--preview-font-override', opt.stack);
+    } else {
+      delete document.body.dataset.previewFont;
+      document.documentElement.style.removeProperty('--preview-font-override');
+    }
+  }
+  // 标注本机未安装的字体，避免切换后误以为没生效
+  function initPreviewFontOptions() {
+    const sel = $('previewFontSelect');
+    if (!sel || sel.dataset.checked) return;
+    sel.dataset.checked = '1';
+    const ctx = document.createElement('canvas').getContext('2d');
+    const bases = ['monospace', 'sans-serif', 'serif'];
+    const sample = 'mmmmmmmmmmlliWWW@# 知序排版测试';
+    const installed = (name) => bases.some((base) => {
+      ctx.font = '72px ' + base;
+      const b = ctx.measureText(sample).width;
+      ctx.font = '72px "' + name + '", ' + base;
+      return Math.abs(ctx.measureText(sample).width - b) > 0.3;
+    });
+    const avail = [];
+    sel.querySelectorAll('option[data-check]').forEach((opt) => {
+      if (installed(opt.dataset.check)) avail.push(opt.dataset.check);
+      else opt.textContent += '（未安装 · 回退）';
+    });
+    const hint = $('previewFontAvail');
+    if (hint) hint.textContent = '本机可用：' + (avail.join('、') || '仅系统默认字体');
+  }
+
+  function isBookDecorEnabled() {
+    return state.config && state.config.editor && state.config.editor.paperDecor !== false;
+  }
+  function applyPaperColor(key) {
+    const k = PAPER_COLORS[key] ? key : 'xuewu';
+    document.body.dataset.paper = k;
+    const picker = $('paperColorPicker');
+    if (picker) {
+      picker.querySelectorAll('.paper-chip').forEach((btn) => {
+        const on = btn.dataset.paper === k;
+        btn.classList.toggle('selected', on);
+        btn.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      const st = (state.config && state.config.editor && state.config.editor.readingStyle) || 'scroll';
+      picker.classList.toggle('disabled', st === 'night' || st === 'classic');
+    }
+    const sheet = $('paperLiveSheet');
+    if (sheet) {
+      const p = PAPER_COLORS[k];
+      const vars = document.body.classList.contains('theme-dark') ? p.darkVars : p.lightVars;
+      for (const [name, val] of Object.entries(vars)) {
+        sheet.style.setProperty('--live-' + name, val);
+      }
+    }
+  }
+  function applyReadingStyle(style) {
+    const s = READING_STYLES.includes(style) ? style : 'scroll';
+    document.body.classList.remove('reading-scroll', 'reading-modern', 'reading-manuscript', 'reading-night');
+    if (s !== 'classic') document.body.classList.add('reading-' + s);
+    // 关闭「纸张与书刊装饰」或经典模式时回退到基础四套风格
+    document.body.classList.toggle('no-book-decor', s === 'classic' || !isBookDecorEnabled());
+    applyPaperColor(state.config && state.config.editor && state.config.editor.paperColor);
+    applyPreviewFont(state.config && state.config.editor && state.config.editor.previewFont);
+  }
+
+  // 书刊动态装饰：元信息题头 / 顶部进度线 / 页脚落款 / 藏书印。
+  // 纯样式装饰（书脊压痕、帘纹、三线表、章节编号等）由 styles.css 末尾装饰层完成。
+  function updateBookProgress() {
+    const bar = (preview.parentElement || preview).querySelector('.book-progress > i');
+    if (!bar) return;
+    const max = preview.scrollHeight - preview.clientHeight;
+    const pct = max > 4 ? Math.max(0, Math.min(100, (preview.scrollTop / max) * 100)) : 100;
+    bar.style.width = pct.toFixed(1) + '%';
+  }
+  // 标题自带手写编号（如「12 找不到某个 addon 模块」「第 3 章」「Chapter 4」）时，
+  // 抑制书刊层自动章节编号，并把 CSS 计数器同步到该编号，避免后续编号错位。
+  function markManualChapters() {
+    const cnDigit = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+    const parseCn = (s) => {
+      if (cnDigit[s]) return cnDigit[s];
+      if (s === '十') return 10;
+      if (s.startsWith('十')) return 10 + (cnDigit[s[1]] || 0);
+      if (s.endsWith('十')) return (cnDigit[s[0]] || 0) * 10;
+      if (s.includes('十')) {
+        const [a, b] = s.split('十');
+        return (cnDigit[a] || 0) * 10 + (cnDigit[b] || 0);
+      }
+      return null;
+    };
+    preview.querySelectorAll('h2').forEach((h) => {
+      h.classList.remove('manual-chapter');
+      h.style.removeProperty('counter-set');
+      const t = (h.textContent || '').trim();
+      const m = t.match(/^(?:第\s*)?(\d{1,3})\s*(?:[.、)）章回节]|\s|$)/)
+        || t.match(/^Chapter\s+(\d{1,3})\b/i)
+        || t.match(/^第\s*([一二三四五六七八九十]{1,3})\s*[章回节]/);
+      if (!m) return;
+      const num = /^\d+$/.test(m[1]) ? Number(m[1]) : parseCn(m[1]);
+      if (num != null && num >= 1 && num <= 999) h.style.setProperty('counter-set', `book-chapter ${num}`);
+      h.classList.add('manual-chapter');
+    });
+  }
+
+  function applyBookDecorations(source) {
+    const shell = preview.parentElement || preview;
+    shell.querySelectorAll(':scope > .book-progress').forEach((el) => el.remove());
+    if (document.body.classList.contains('no-book-decor')) return;
+    const md = String(source || '');
+    const words = (md.match(/[\u4e00-\u9fa5]/g) || []).length + (md.match(/[A-Za-z0-9_]+/g) || []).length;
+    const minutes = Math.max(1, Math.round(words / 350));
+    const tab = activeTab();
+    const saved = tab && tab.lastSavedAt ? new Date(tab.lastSavedAt) : null;
+    const d = saved && !Number.isNaN(saved.getTime()) ? saved : new Date();
+    const dateLabel = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    const progress = document.createElement('div');
+    progress.className = 'book-progress';
+    progress.innerHTML = '<i></i>';
+    shell.prepend(progress);
+
+    const meta = document.createElement('div');
+    meta.className = 'book-meta';
+    meta.textContent = `随笔 · ${words.toLocaleString('zh-CN')} 字 · 约 ${minutes} 分钟 · 更新于 ${dateLabel}`;
+    const h1 = preview.querySelector('h1');
+    if (h1) h1.before(meta); else preview.append(meta);
+
+    const colophon = document.createElement('footer');
+    colophon.className = 'book-colophon';
+    colophon.innerHTML = `<span>❖</span><em>全文完 · ${words.toLocaleString('zh-CN')} 字 · 约 ${minutes} 分钟</em>`;
+    preview.append(colophon);
+
+    if (state.config && state.config.editor && state.config.editor.bookSeal
+        && document.body.classList.contains('reading-manuscript')) {
+      const first = (h1 ? h1.textContent : md).trim().match(/[\u4e00-\u9fa5A-Za-z]/);
+      if (first) {
+        const seal = document.createElement('div');
+        seal.className = 'book-seal';
+        seal.textContent = first[0];
+        preview.append(seal);
+      }
+    }
+    updateBookProgress();
+  }
+
+  // 点开/切换文档时的平面过渡：A 纸页横移 / B 墨迹显影 / 无动画，不做 3D 透视与旋转。
+  // 仅显式触发，逐字输入不播动画；旧页快照在动画结束后移除，不影响常态滚动性能。
+  const SWITCH_EFFECTS = ['none', 'slide', 'ink'];
+  function switchEffect() {
+    const ed = state.config && state.config.editor;
+    if (!ed) return 'slide';
+    // 兼容旧布尔配置：pageTurn === false 视为无动画
+    if (ed.switchEffect === undefined && ed.pageTurn === false) return 'none';
+    return SWITCH_EFFECTS.includes(ed.switchEffect) ? ed.switchEffect : 'slide';
+  }
+  let pageTurnTimer = null;
+  let pendingPageTurn = null;
+  function capturePageTurn() {
+    if (switchEffect() === 'none') return;
+    pendingPageTurn = { html: preview.outerHTML, scrollTop: preview.scrollTop };
+  }
+  function playPageTurn(direction) {
+    const snap = pendingPageTurn;
+    pendingPageTurn = null;
+    const shell = preview.parentElement || preview;
+    shell.querySelectorAll(':scope > .book-page-ghost').forEach((el) => el.remove());
+    preview.classList.remove('book-in-next', 'book-in-prev', 'book-in-ink');
+    const eff = switchEffect();
+    if (eff === 'none') return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (snap && snap.html) {
+      const ghost = document.createElement('div');
+      ghost.className = 'book-page-ghost fx-' + eff + (direction === 'back' ? ' out-prev' : ' out-next');
+      ghost.innerHTML = snap.html;
+      const oldPage = ghost.querySelector('#preview');
+      if (oldPage) {
+        oldPage.classList.remove('book-in-next', 'book-in-prev', 'book-in-ink');
+        oldPage.scrollTop = snap.scrollTop || 0;
+      }
+      shell.appendChild(ghost);
+    }
+    const cls = eff === 'ink' ? 'book-in-ink' : (direction === 'back' ? 'book-in-prev' : 'book-in-next');
+    preview.classList.remove('book-in-next', 'book-in-prev', 'book-in-ink');
+    void preview.offsetWidth; // 强制回流以重启动画
+    preview.classList.add(cls);
+    if (pageTurnTimer) clearTimeout(pageTurnTimer);
+    pageTurnTimer = setTimeout(() => {
+      shell.querySelectorAll(':scope > .book-page-ghost').forEach((el) => el.remove());
+      preview.classList.remove('book-in-next', 'book-in-prev', 'book-in-ink');
+      pageTurnTimer = null;
+    }, 430);
+  }
+
   // 宽度 UI 同步：标题栏快捷下拉 + 设置面板两处始终一致
   function syncPreviewWidthUI() {
     const width = Number(state.previewWidth);
@@ -775,6 +1090,7 @@
     document.body.classList.toggle('theme-dark', dark);
     document.body.classList.toggle('theme-sepia', sepia);
     applyMood();
+    applyPaperColor(state.config && state.config.editor && state.config.editor.paperColor);
     const btn = $('btnToggleTheme');
     if (btn) {
       btn.querySelector('use').setAttribute('href', dark || sepia ? '#i-sun' : '#i-moon');
@@ -1000,7 +1316,9 @@
     lastRenderedSource = source;
     if (isLiveMode()) refreshLiveFromSource();
     preview.innerHTML = window.MarkdownRender.render(source);
+    markManualChapters();
     applyCodeTabs();
+    applyBookDecorations(source);
     // getHeadings 会再扫一遍源码；源码没变时（如 Shiki 就绪强制重绘）直接复用。
     if (source !== lastHeadingsSource) {
       cachedHeadings = window.MarkdownRender.getHeadings(source);
@@ -1255,12 +1573,23 @@
     const editorRange = editorScrollH - editorHeight;
     if (editorRange <= 0) return;
 
+    // 预览内容底部：排除书刊装饰（题头/落款/藏书印/进度线），避免落款把末尾映射拉偏
+    const decorClasses = new Set(['book-meta', 'book-colophon', 'book-seal', 'book-progress']);
+    const contentChildren = Array.from(body.children).filter((el) => !decorClasses.has(el.classList[0]));
+    const contentBottom = contentChildren.length
+      ? Math.max(0, contentChildren[contentChildren.length - 1].getBoundingClientRect().bottom
+        - body.getBoundingClientRect().top + body.scrollTop)
+      : body.scrollHeight;
+    const contentMaxScroll = Math.max(0, contentBottom - body.clientHeight + 48);
+
     let targetTop = null;
     if (view && cachedHeadings.length) {
       // 视口顶部对应的文档行（CM6 lineBlockAtHeight 的坐标相对 documentTop）
       let topLine = 0;
       try {
-        const block = view.lineBlockAtHeight(Math.max(0, editorTop - view.documentTop));
+        // lineBlockAtHeight 的高度以滚动内容顶部为原点，直接用 scrollTop；
+        // 再减 documentTop 会把滚动量算成两倍，导致预览与编辑区错位。
+        const block = view.lineBlockAtHeight(Math.max(0, editorTop));
         topLine = view.state.doc.lineAt(block.from).number - 1; // cachedHeadings.line 是 0-based
       } catch (_) { /* 回退比例法 */ }
 
@@ -1287,22 +1616,29 @@
                 targetTop = base + ratio * (end - base);
               }
             } else {
-              // 最后一个标题：区间到文档末尾
+              // 最后一个标题：区间到真实内容末尾（排除页脚落款）
               const span = Math.max(1, view.state.doc.lines - 1 - cur.line);
               const ratio = Math.min(1, Math.max(0, (topLine - cur.line) / span));
-              targetTop = base + ratio * Math.max(0, (body.scrollHeight - body.clientHeight) - base);
+              targetTop = base + ratio * Math.max(0, contentMaxScroll - base);
             }
           }
         } else {
-          // 顶部还在第一个标题之前：滚到预览顶部
-          targetTop = 0;
+          // 顶部还在第一个标题之前：按行比例平滑过渡到首个标题，避免装饰题头造成跳变
+          const first = cachedHeadings[0];
+          const firstEl = body.querySelector(`[id="${CSS.escape(first.id)}"]`);
+          if (firstEl && first.line > 0) {
+            const base = Math.max(0, firstEl.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop);
+            targetTop = Math.min(base, (Math.max(0, topLine) / first.line) * base);
+          } else {
+            targetTop = 0;
+          }
         }
       }
     }
 
     if (targetTop === null) {
       const ratio = Math.min(1, Math.max(0, editorTop / editorRange));
-      targetTop = ratio * (body.scrollHeight - body.clientHeight);
+      targetTop = ratio * contentMaxScroll;
     }
     scrollSyncLock = true;
     body.scrollTop = Math.max(0, Math.min(body.scrollHeight - body.clientHeight, targetTop));
@@ -2769,7 +3105,9 @@
       updateStatus();
       updateGutter();
       updateHighlight();
+      capturePageTurn();
       renderPreview();
+      playPageTurn('in');
       renderTabs();
       refreshTree();
       if (targetLine && targetLine > 0) focusLine(targetLine);
@@ -4846,6 +5184,22 @@
     if ($('windowMaterialSelect')) {
       $('windowMaterialSelect').value = ['acrylic', 'mica', 'solid'].includes(ed.windowMaterial) ? ed.windowMaterial : 'acrylic';
     }
+    // 阅读风格：四套书刊排版 + 经典，老配置缺省宣纸书卷
+    if ($('readingStyleSelect')) {
+      $('readingStyleSelect').value = READING_STYLES.includes(ed.readingStyle) ? ed.readingStyle : 'scroll';
+    }
+    applyPaperColor(ed.paperColor);
+    if ($('paperDecorEnabled')) $('paperDecorEnabled').checked = ed.paperDecor !== false;
+    if ($('bookSealEnabled')) $('bookSealEnabled').checked = Boolean(ed.bookSeal);
+    if ($('switchEffectSelect')) {
+      const eff = ed.switchEffect === undefined && ed.pageTurn === false ? 'none' : ed.switchEffect;
+      $('switchEffectSelect').value = SWITCH_EFFECTS.includes(eff) ? eff : 'slide';
+    }
+    if ($('previewFontSelect')) {
+      $('previewFontSelect').value = PREVIEW_FONTS[ed.previewFont] ? ed.previewFont : 'follow';
+      initPreviewFontOptions();
+    }
+    applyPreviewFont(ed.previewFont);
     // 老配置只有 enabled 字段：迁移到 autoPublish，避免升级后行为突变
     $('ghAutoPublish').checked = gh.autoPublish !== undefined ? Boolean(gh.autoPublish) : Boolean(gh.enabled);
     $('ghConvertSyntax').checked = gh.convertSyntax !== false;
@@ -4862,6 +5216,18 @@
     if ($('updateRepo')) $('updateRepo').value = upd.repo || '';
     if ($('updateEnabled')) $('updateEnabled').checked = upd.enabled !== false;
     clearGithubCheck();
+    // 每次打开回到「通用」并清空搜索，避免上次筛选残留
+    if ($('settingsSearch')) {
+      $('settingsSearch').value = '';
+      $('settingsSearch').dispatchEvent(new Event('input'));
+    }
+    document.querySelectorAll('.settings-nav-item').forEach(b => {
+      b.classList.toggle('active', b.dataset.nav === 'general');
+    });
+    document.querySelectorAll('.settings-pane').forEach(p => {
+      p.classList.toggle('active', p.dataset.pane === 'general');
+    });
+    if ($('settingsContent')) $('settingsContent').scrollTop = 0;
     $('settingsModal').classList.add('open');
   }
 
@@ -4943,7 +5309,16 @@
       autoSave: $('autoSaveEnabled').checked,
       autoSaveDelay: Math.max(5, Math.min(600, Number($('autoSaveDelay').value) || 30)),
       previewWidth,
-      windowMaterial: $('windowMaterialSelect') ? $('windowMaterialSelect').value : 'acrylic'
+      windowMaterial: $('windowMaterialSelect') ? $('windowMaterialSelect').value : 'acrylic',
+      readingStyle: $('readingStyleSelect') && READING_STYLES.includes($('readingStyleSelect').value)
+        ? $('readingStyleSelect').value : 'scroll',
+      paperColor: ($('paperColorPicker') && $('paperColorPicker').querySelector('.paper-chip.selected')?.dataset.paper) || 'xuewu',
+      paperDecor: $('paperDecorEnabled') ? $('paperDecorEnabled').checked : true,
+      bookSeal: $('bookSealEnabled') ? $('bookSealEnabled').checked : false,
+      switchEffect: $('switchEffectSelect') && SWITCH_EFFECTS.includes($('switchEffectSelect').value)
+        ? $('switchEffectSelect').value : 'slide',
+      previewFont: $('previewFontSelect') && PREVIEW_FONTS[$('previewFontSelect').value]
+        ? $('previewFontSelect').value : 'follow'
     };
     const githubSettings = readGithubForm();
     try {
@@ -4958,7 +5333,10 @@
       state.previewWidth = previewWidth;
       applyPreviewWidth();
       syncPreviewWidthUI();
+      applyReadingStyle(editorSettings.readingStyle);
+      applyPreviewFont(editorSettings.previewFont);
       applyWindowMaterialMode(editorSettings.windowMaterial);
+      renderPreview(true);
       restartAutoSaveTimer();
       $('settingsModal').classList.remove('open');
       toast(state.workspace ? '设置已保存（发布配置仅对当前工作区生效）' : '设置已保存', 'success');
@@ -5231,10 +5609,11 @@
         setPreviewOutlineVisible(hidden, true);
       });
     }
-    // 本页目录：滚动高亮
+    // 本页目录：滚动高亮 + 书刊顶部阅读进度线
     preview.addEventListener('scroll', () => {
       if (scrollOutlineTimer) clearTimeout(scrollOutlineTimer);
       scrollOutlineTimer = setTimeout(syncPreviewOutlineScroll, 60);
+      updateBookProgress();
     }, { passive: true });
 
     // 全局滚动条显形：仅正在滚动的区域显示滑块，停手 700ms 后淡出。
@@ -5944,8 +6323,61 @@
       if (event.target === $('closeConfirmModal')) $('btnCloseCancel').click();
     });
 
-    $('btnSettingsCancel').addEventListener('click', () => $('settingsModal').classList.remove('open'));
+    const closeSettings = () => $('settingsModal').classList.remove('open');
+    $('btnSettingsCancel').addEventListener('click', closeSettings);
+    if ($('btnSettingsClose')) $('btnSettingsClose').addEventListener('click', closeSettings);
     $('btnSettingsSave').addEventListener('click', saveSettings);
+    // 纸张色卡片：点击即时切换预览，保存设置时持久化
+    const paperPicker = $('paperColorPicker');
+    if (paperPicker) {
+      paperPicker.addEventListener('click', (event) => {
+        const btn = event.target.closest('.paper-chip');
+        if (!btn || paperPicker.classList.contains('disabled')) return;
+        applyPaperColor(btn.dataset.paper);
+      });
+    }
+    if ($('readingStyleSelect')) {
+      $('readingStyleSelect').addEventListener('change', () => {
+        const st = $('readingStyleSelect').value;
+        if (paperPicker) paperPicker.classList.toggle('disabled', st === 'night' || st === 'classic');
+      });
+    }
+    // 设置面板：左侧分类切换与设置项搜索
+    const settingsNavItems = [...document.querySelectorAll('.settings-nav-item')];
+    const settingsPanes = [...document.querySelectorAll('.settings-pane')];
+    const activateSettingsNav = (key) => {
+      settingsNavItems.forEach(b => b.classList.toggle('active', b.dataset.nav === key));
+      settingsPanes.forEach(p => p.classList.toggle('active', p.dataset.pane === key));
+      if ($('settingsContent')) $('settingsContent').scrollTop = 0;
+    };
+    settingsNavItems.forEach(b => b.addEventListener('click', () => activateSettingsNav(b.dataset.nav)));
+    if ($('settingsSearch')) {
+      $('settingsSearch').addEventListener('input', (event) => {
+        const q = event.target.value.trim().toLowerCase();
+        settingsPanes.forEach(pane => {
+          let visible = 0;
+          pane.querySelectorAll('.setting-row, .setting-grid-2').forEach(row => {
+            const hit = !q || row.textContent.toLowerCase().includes(q);
+            row.classList.toggle('hidden-by-search', !hit);
+            if (hit) visible++;
+          });
+          const hasHit = (el) => [...el.querySelectorAll('.setting-row, .setting-grid-2')]
+            .some(r => !r.classList.contains('hidden-by-search'));
+          pane.querySelectorAll('.settings-card').forEach(card => {
+            card.classList.toggle('hidden-by-search', Boolean(q) && !hasHit(card));
+          });
+          pane.querySelectorAll('.settings-group-title').forEach(title => {
+            const card = title.nextElementSibling;
+            title.classList.toggle('hidden-by-search', Boolean(q) && !(card && card.classList.contains('settings-card') && hasHit(card)));
+          });
+          pane.classList.toggle('empty-search', Boolean(q) && visible === 0);
+        });
+        if (q) {
+          const first = settingsPanes.find(p => !p.classList.contains('empty-search'));
+          if (first) activateSettingsNav(first.dataset.pane);
+        }
+      });
+    }
     // 仅预览宽度：选预置档位时清空自定义框；填自定义值时下拉切到"自定义"
     if ($('previewWidthPreset') && $('previewWidthCustom')) {
       $('previewWidthPreset').addEventListener('change', (event) => {
@@ -5963,7 +6395,7 @@
           syncPreviewWidthUI();
         } else {
           openSettings();
-          toast('请在「视图」分组填写自定义宽度', 'info');
+          toast('请在「编辑与预览」分组填写自定义宽度', 'info');
         }
         return;
       }
@@ -6759,6 +7191,7 @@
       state.previewWidth = Number.isFinite(cfgWidth) && cfgWidth >= 0 ? cfgWidth : 760;
       applyPreviewWidth();
       syncPreviewWidthUI();
+      applyReadingStyle(state.config.editor.readingStyle);
       state.syntaxHighlight = state.config.editor.syntaxHighlight !== false;
       applySyntaxHighlight();
       const cfgTheme = state.config.editor.theme;

@@ -1,0 +1,117 @@
+// 验证预览字体单独控制：15 个选项、覆盖纸色字族、编辑器等宽不变、实时预览同步、持久化
+const { chromium } = require('playwright');
+const path = require('path');
+
+let pass = 0, fail = 0;
+function check(name, ok, detail) {
+  if (ok) { pass++; console.log('PASS', name); }
+  else { fail++; console.log('FAIL', name, detail === undefined ? '' : detail); }
+}
+
+const INIT = () => {
+  const config = {
+    editor: { viewMode: 'split', theme: 'light', readingStyle: 'scroll', paperColor: 'bohe', previewFont: 'follow' },
+    workspace: '',
+  };
+  window.__TAURI__ = {
+    core: { invoke: (raw, p) => {
+      const n = (p && p.name) || raw;
+      if (n === 'saveConfig') {
+        const c = p && p.args ? p.args[0] : null;
+        if (c) Object.assign(config, c);
+        return Promise.resolve(config);
+      }
+      const t = { getConfig: () => config, restoreWorkspace: () => null, getTree: () => [], getGithubConfig: () => null,
+        listRecentFiles: () => [], readFile: () => '', getWorkspace: () => '', getWallpaperTint: () => null,
+        listDrafts: () => [], checkForUpdates: () => ({ available: false }), getHistory: () => [], searchDocuments: () => [] };
+      return Promise.resolve(t[n] ? t[n]() : (String(n).startsWith('get') || String(n).startsWith('list') ? [] : null));
+    } },
+    event: { listen: () => Promise.resolve(() => {}) },
+    window: { getCurrentWindow: () => ({ minimize(){}, toggleMaximize(){}, close(){}, onCloseRequested(){} }) },
+  };
+};
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(INIT);
+  await page.goto('file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.html'));
+  await page.waitForFunction(() => !!window.__cmView, null, { timeout: 8000 });
+  await page.evaluate(() => {
+    const md = '# 预览字体测试\n\n正文段落。\n\n> 引文\n\n`inline` 代码。\n';
+    window.__cmView.dispatch({ changes: { from: 0, to: window.__cmView.state.doc.length, insert: md } });
+    document.getElementById('preview').innerHTML = window.MarkdownRender.render(md);
+  });
+  await page.waitForTimeout(250);
+
+  await page.evaluate(() => document.querySelector('[data-cmd="settings"]')?.click());
+  await page.waitForTimeout(220);
+
+  const read = () => page.evaluate(() => {
+    const pv = document.getElementById('preview');
+    const cs = getComputedStyle(pv);
+    return {
+      preview: cs.fontFamily,
+      h1: getComputedStyle(pv.querySelector('h1')).fontFamily,
+      p: getComputedStyle(pv.querySelector('p')).fontFamily,
+      code: getComputedStyle(pv.querySelector(':not(pre) > code')).fontFamily,
+      editor: getComputedStyle(document.getElementById('editor')).fontFamily,
+      live: getComputedStyle(document.getElementById('paperLiveSheet')).fontFamily,
+      dataset: document.body.dataset.previewFont || '',
+      override: getComputedStyle(document.documentElement).getPropertyValue('--preview-font-override').trim(),
+    };
+  });
+
+  const opts = await page.evaluate(() => [...document.querySelectorAll('#previewFontSelect option')].map(o => o.value));
+  check('共 15 个预览字体选项（跟随纸色 + 13 款 + 系统默认）', opts.length === 15, opts.join(','));
+  check('本机未安装字体已标注回退', await page.evaluate(() =>
+    [...document.querySelectorAll('#previewFontSelect option[data-check]')].some(o => o.textContent.includes('未安装'))
+    && !!document.getElementById('previewFontAvail').textContent));
+
+  const follow = await read();
+  check('跟随纸色时使用纸色自带字族（薄荷雾白 = 楷体）', /KaiTi/.test(follow.preview) && /KaiTi/.test(follow.h1), JSON.stringify(follow));
+  check('跟随纸色时实时预览同步为纸色字族', /KaiTi/.test(follow.live), follow.live);
+
+  async function saveFont(font) {
+    await page.evaluate((f) => {
+      document.getElementById('previewFontSelect').value = f;
+      document.getElementById('btnSettingsSave').click();
+    }, font);
+    await page.waitForFunction(() => !document.getElementById('settingsModal').classList.contains('open'), null, { timeout: 4000 });
+    await page.waitForTimeout(140);
+    return read();
+  }
+  async function openSettings() {
+    await page.evaluate(() => document.querySelector('[data-cmd="settings"]')?.click());
+    await page.waitForTimeout(220);
+  }
+
+  for (const [font, expect] of [
+    ['song', 'SimSun'], ['yahei', 'Microsoft YaHei'], ['fang', 'FangSong'],
+    ['kai', 'KaiTi'], ['lxgw', 'LXGW WenKai'], ['system', 'Segoe UI'],
+  ]) {
+    const r = await saveFont(font);
+    check(`选 ${font}：预览页标题/正文/实时预览统一为 ${expect}`,
+      r.dataset === font && r.override.includes(expect) && r.preview.includes(expect)
+      && r.h1.includes(expect) && r.p.includes(expect) && r.live.includes(expect),
+      JSON.stringify(r));
+    check(`选 ${font}：行内代码仍等宽、编辑器不受影响`,
+      /mono|Consolas|SF Mono/i.test(r.code) && /mono|Consolas|SF Mono/i.test(r.editor),
+      JSON.stringify({ code: r.code, editor: r.editor }));
+    const cfg = await page.evaluate(async () => (await window.__TAURI__.core.invoke('getConfig')).editor);
+    check(`选 ${font}：配置已持久化`, cfg.previewFont === font, JSON.stringify(cfg));
+    await openSettings();
+  }
+
+  const back = await saveFont('follow');
+  check('切回跟随纸色恢复纸色字族且清除覆盖',
+    !back.dataset && !back.override && /KaiTi/.test(back.preview) && /KaiTi/.test(back.live),
+    JSON.stringify(back));
+
+  check('全程无未捕获 JS 错误', errors.length === 0, errors.join(' | '));
+  console.log(`\n预览字体控制验证：${pass}/${pass + fail} 通过`);
+  await browser.close();
+  process.exit(fail ? 1 : 0);
+})();

@@ -54,6 +54,7 @@ const path = require('path');
   // 2. 打开设置，检查控件回填
   await page.click('[data-cmd="settings"]');
   await page.waitForTimeout(200);
+  await page.click('.settings-nav-item[data-nav="editor"]');
   let preset = await page.evaluate(() => document.getElementById('previewWidthPreset').value);
   let custom = await page.evaluate(() => document.getElementById('previewWidthCustom').value);
   check('默认回填预置 760', preset === '760', `preset=${preset}, custom=${custom}`);
@@ -71,6 +72,7 @@ const path = require('path');
   // 4. 自定义数值 1234 → 保存 → 生效
   await page.click('[data-cmd="settings"]');
   await page.waitForTimeout(200);
+  await page.click('.settings-nav-item[data-nav="editor"]');
   preset = await page.evaluate(() => document.getElementById('previewWidthPreset').value);
   check('保存后重开回填预置 1000', preset === '1000', `preset=${preset}`);
   await page.fill('#previewWidthCustom', '1234');
@@ -85,6 +87,7 @@ const path = require('path');
   // 5. 非预置值回填 + 自定义越界钳制：9999 → 1600
   await page.click('[data-cmd="settings"]');
   await page.waitForTimeout(200);
+  await page.click('.settings-nav-item[data-nav="editor"]');
   preset = await page.evaluate(() => document.getElementById('previewWidthPreset').value);
   const customVal = await page.evaluate(() => document.getElementById('previewWidthCustom').value);
   check('非预置值回填为 custom', preset === 'custom' && customVal === '1234', `preset=${preset}, custom=${customVal}`);
@@ -96,6 +99,7 @@ const path = require('path');
   // 6. 铺满档位 0 → none
   await page.click('[data-cmd="settings"]');
   await page.waitForTimeout(200);
+  await page.click('.settings-nav-item[data-nav="editor"]');
   await page.selectOption('#previewWidthPreset', '0');
   await page.click('#btnSettingsSave');
   await page.waitForTimeout(200);

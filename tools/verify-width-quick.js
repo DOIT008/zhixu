@@ -43,7 +43,11 @@ const check = (name, ok, info = '') => {
   const cssVar = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--preview-max-width').trim());
   const quickVal = () => page.getAttribute('#previewWidthQuick', 'data-value');
   const setQuick = async (v) => { await page.click('#previewWidthQuick .custom-select-trigger'); await page.click('#previewWidthQuick .custom-select-menu button[data-value="'+v+'"]'); await page.waitForTimeout(200); };
-  const openSettings = async () => { await page.click('[data-cmd="settings"]'); await page.waitForTimeout(200); };
+  const openSettings = async () => {
+    await page.click('[data-cmd="settings"]');
+    await page.waitForTimeout(200);
+    await page.click('.settings-nav-item[data-nav="editor"]');
+  };
 
   // 1) 默认 760
   check('默认快捷下拉为 760', (await quickVal()) === '760', await quickVal());
