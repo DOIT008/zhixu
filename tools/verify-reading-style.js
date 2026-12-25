@@ -88,7 +88,7 @@ const SAMPLE = [
     return s ? { value: s.value, options: Array.from(s.options).map(o => o.value) } : null;
   });
   check('设置弹窗含阅读风格下拉', !!sel, JSON.stringify(sel));
-  check('下拉含四套书刊 + 经典', sel && sel.options.join() === 'scroll,modern,manuscript,night,classic', sel && sel.options.join());
+  check('下拉仅含书刊排版 / 夜读暖墨 / 经典三档', sel && sel.options.join() === 'scroll,night,classic', sel && sel.options.join());
   check('下拉当前值为 scroll', sel && sel.value === 'scroll', sel && sel.value);
 
   // 通过真实 UI 切换并保存
@@ -108,18 +108,13 @@ const SAMPLE = [
     return { classes: await bodyClasses(), style: await previewStyle() };
   }
 
-  console.log('\n== 四套书刊风格切换 ==');
-  const modern = await choose('modern');
-  check('现代书刊 class 正确', modern.classes.join() === 'reading-modern', modern.classes.join());
-  check('现代书刊纸面随当前纸色', modern.style.bg === 'rgb(245, 247, 248)', modern.style.bg);
-  check('现代书刊字体随纸色主题（雪雾白·黑体）', /YaHei|Noto Sans SC/.test(modern.style.font), modern.style.font);
-  check('现代书刊标题同族墨色', modern.style.h1Color === 'rgb(46, 52, 59)', modern.style.h1Color);
-
-  const manuscript = await choose('manuscript');
-  check('典藏手稿 class 正确', manuscript.classes.join() === 'reading-manuscript', manuscript.classes.join());
-  check('典藏手稿纸面随当前纸色', manuscript.style.bg === 'rgb(245, 247, 248)', manuscript.style.bg);
-  check('典藏手稿字体随纸色主题且标题正文同族', /YaHei|Noto Sans SC/.test(manuscript.style.h1Font) && manuscript.style.h1Font === manuscript.style.font, `${manuscript.style.h1Font} | ${manuscript.style.font}`);
-  check('典藏手稿去掉写死品牌眉标', manuscript.style.h1Before === 'none', manuscript.style.h1Before);
+  console.log('\n== 书刊排版 / 夜读 / 经典切换 ==');
+  const book = await choose('scroll');
+  check('书刊排版 class 正确', book.classes.join() === 'reading-scroll', book.classes.join());
+  check('书刊排版纸面随当前纸色', book.style.bg === 'rgb(245, 247, 248)', book.style.bg);
+  check('书刊排版字体随纸色主题（雪雾白·黑体）', /YaHei|Noto Sans SC/.test(book.style.font), book.style.font);
+  check('书刊排版标题同族墨色', book.style.h1Color === 'rgb(46, 52, 59)', book.style.h1Color);
+  check('书刊排版去掉写死品牌眉标（由装饰层控制）', book.style.h1Before === 'none', book.style.h1Before);
 
   const night = await choose('night');
   check('夜读暖墨 class 正确', night.classes.join() === 'reading-night', night.classes.join());

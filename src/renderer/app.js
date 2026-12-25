@@ -792,7 +792,7 @@
       document.documentElement.style.removeProperty('--preview-font-override');
     }
   }
-  // 标注本机未安装的字体，避免切换后误以为没生效
+  // 标注并隐藏本机未安装的字体，避免切换后误以为没生效
   function initPreviewFontOptions() {
     const sel = $('previewFontSelect');
     if (!sel || sel.dataset.checked) return;
@@ -807,12 +807,101 @@
       return Math.abs(ctx.measureText(sample).width - b) > 0.3;
     });
     const avail = [];
+    let hidden = 0;
     sel.querySelectorAll('option[data-check]').forEach((opt) => {
       if (installed(opt.dataset.check)) avail.push(opt.dataset.check);
-      else opt.textContent += '（未安装 · 回退）';
+      else { opt.hidden = true; hidden++; }
     });
     const hint = $('previewFontAvail');
-    if (hint) hint.textContent = '本机可用：' + (avail.join('、') || '仅系统默认字体');
+    if (hint) hint.textContent = '本机可用：' + (avail.join('、') || '仅系统默认字体')
+      + (hidden ? `（${hidden} 款未安装的商业字体已隐藏）` : '');
+  }
+  // 预览字体自定义下拉：限高滚动、分组清晰、当前项勾选；与原生 select 值同步
+  function initFontDropdown() {
+    const sel = $('previewFontSelect');
+    const wrapper = $('fontDropdown');
+    const trigger = $('fontDropdownTrigger');
+    if (!sel || !wrapper || !trigger || trigger.dataset.bound) return;
+    trigger.dataset.bound = '1';
+    const menu = document.createElement('div');
+    menu.className = 'font-dropdown-menu';
+    menu.setAttribute('role', 'listbox');
+    document.body.appendChild(menu);
+    const close = () => {
+      wrapper.classList.remove('open');
+      menu.classList.remove('open');
+      trigger.setAttribute('aria-expanded', 'false');
+    };
+    const syncText = () => {
+      const opt = sel.options[sel.selectedIndex];
+      const text = trigger.querySelector('.fd-text');
+      if (text && opt) text.textContent = opt.textContent;
+    };
+    const render = () => {
+      menu.textContent = '';
+      sel.querySelectorAll('optgroup, option').forEach((node) => {
+        if (node.tagName === 'OPTGROUP') {
+          if (![...node.querySelectorAll('option')].some(o => !o.hidden)) return;
+          const g = document.createElement('div');
+          g.className = 'fd-group';
+          g.textContent = node.label;
+          menu.appendChild(g);
+        } else if (!node.hidden) {
+          const on = node.value === sel.value;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'fd-option' + (on ? ' selected' : '');
+          btn.dataset.value = node.value;
+          btn.setAttribute('role', 'option');
+          btn.setAttribute('aria-selected', on ? 'true' : 'false');
+          const label = document.createElement('span');
+          label.textContent = node.textContent;
+          btn.appendChild(label);
+          if (on) { const chk = document.createElement('span'); chk.className = 'fd-check'; chk.textContent = '✓'; btn.appendChild(chk); }
+          menu.appendChild(btn);
+        }
+      });
+      syncText();
+    };
+    const place = () => {
+      const r = trigger.getBoundingClientRect();
+      const maxH = Math.min(340, window.innerHeight - 24);
+      menu.style.maxHeight = maxH + 'px';
+      menu.style.width = Math.max(r.width, 268) + 'px';
+      menu.classList.add('open');
+      menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 12)) + 'px';
+      const below = window.innerHeight - r.bottom - 12;
+      const above = r.top - 12;
+      if (below >= Math.min(maxH, 220) || below >= above) {
+        menu.style.top = Math.min(r.bottom + 6, window.innerHeight - menu.offsetHeight - 8) + 'px';
+      } else {
+        menu.style.top = Math.max(8, r.top - menu.offsetHeight - 6) + 'px';
+      }
+    };
+    trigger.addEventListener('click', () => {
+      if (wrapper.classList.contains('open')) { close(); return; }
+      render();
+      place();
+      wrapper.classList.add('open');
+      trigger.setAttribute('aria-expanded', 'true');
+    });
+    menu.addEventListener('click', (event) => {
+      const btn = event.target.closest('.fd-option');
+      if (!btn) return;
+      sel.value = btn.dataset.value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      render();
+      close();
+    });
+    sel.addEventListener('change', syncText);
+    document.addEventListener('click', (event) => {
+      if (wrapper.classList.contains('open') && !wrapper.contains(event.target) && !menu.contains(event.target)) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && wrapper.classList.contains('open')) close();
+    });
+    window.addEventListener('resize', close);
+    syncText();
   }
 
   function isBookDecorEnabled() {
@@ -916,8 +1005,7 @@
     colophon.innerHTML = `<span>❖</span><em>全文完 · ${words.toLocaleString('zh-CN')} 字 · 约 ${minutes} 分钟</em>`;
     preview.append(colophon);
 
-    if (state.config && state.config.editor && state.config.editor.bookSeal
-        && document.body.classList.contains('reading-manuscript')) {
+    if (state.config && state.config.editor && state.config.editor.bookSeal) {
       const first = (h1 ? h1.textContent : md).trim().match(/[\u4e00-\u9fa5A-Za-z]/);
       if (first) {
         const seal = document.createElement('div');
@@ -5184,9 +5272,9 @@
     if ($('windowMaterialSelect')) {
       $('windowMaterialSelect').value = ['acrylic', 'mica', 'solid'].includes(ed.windowMaterial) ? ed.windowMaterial : 'acrylic';
     }
-    // 阅读风格：四套书刊排版 + 经典，老配置缺省宣纸书卷
+    // 阅读风格：书刊排版（随纸张色）/ 夜读暖墨 / 经典；旧 modern/manuscript 配置归一到书刊排版
     if ($('readingStyleSelect')) {
-      $('readingStyleSelect').value = READING_STYLES.includes(ed.readingStyle) ? ed.readingStyle : 'scroll';
+      $('readingStyleSelect').value = ['night', 'classic'].includes(ed.readingStyle) ? ed.readingStyle : 'scroll';
     }
     applyPaperColor(ed.paperColor);
     if ($('paperDecorEnabled')) $('paperDecorEnabled').checked = ed.paperDecor !== false;
@@ -5198,6 +5286,7 @@
     if ($('previewFontSelect')) {
       $('previewFontSelect').value = PREVIEW_FONTS[ed.previewFont] ? ed.previewFont : 'follow';
       initPreviewFontOptions();
+      initFontDropdown();
     }
     applyPreviewFont(ed.previewFont);
     // 老配置只有 enabled 字段：迁移到 autoPublish，避免升级后行为突变

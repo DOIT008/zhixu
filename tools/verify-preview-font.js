@@ -48,6 +48,7 @@ const INIT = () => {
 
   await page.evaluate(() => document.querySelector('[data-cmd="settings"]')?.click());
   await page.waitForTimeout(220);
+  await page.click('.settings-nav-item[data-nav="reading"]');
 
   const read = () => page.evaluate(() => {
     const pv = document.getElementById('preview');
@@ -66,9 +67,40 @@ const INIT = () => {
 
   const opts = await page.evaluate(() => [...document.querySelectorAll('#previewFontSelect option')].map(o => o.value));
   check('共 15 个预览字体选项（跟随纸色 + 13 款 + 系统默认）', opts.length === 15, opts.join(','));
-  check('本机未安装字体已标注回退', await page.evaluate(() =>
-    [...document.querySelectorAll('#previewFontSelect option[data-check]')].some(o => o.textContent.includes('未安装'))
-    && !!document.getElementById('previewFontAvail').textContent));
+  check('本机未安装字体已隐藏且可用字体提示完整', await page.evaluate(() =>
+    [...document.querySelectorAll('#previewFontSelect option[data-check]')].some(o => o.hidden)
+    && ![...document.querySelectorAll('#previewFontSelect option')].some(o => o.textContent.includes('未安装'))
+    && document.getElementById('previewFontAvail').textContent.includes('LXGW WenKai')));
+
+  // 自定义下拉：限高滚动、分组标题、勾选当前项、不显示未安装项
+  await page.click('#fontDropdownTrigger');
+  await page.waitForTimeout(80);
+  const dd = await page.evaluate(() => {
+    const m = document.querySelector('.font-dropdown-menu');
+    const r = m.getBoundingClientRect();
+    return {
+      open: m.classList.contains('open'),
+      height: r.height,
+      bottom: r.bottom,
+      viewport: innerHeight,
+      options: [...m.querySelectorAll('.fd-option')].map(b => b.dataset.value),
+      groups: [...m.querySelectorAll('.fd-group')].map(g => g.textContent),
+      selected: m.querySelector('.fd-option.selected')?.dataset.value,
+      hiddenLeak: [...m.querySelectorAll('.fd-option')].some(b =>
+        [...document.querySelectorAll('#previewFontSelect option')].some(o => o.value === b.dataset.value && o.hidden)),
+    };
+  });
+  check('自定义下拉限高且在视口内', dd.open && dd.height <= 340 && dd.bottom <= dd.viewport, JSON.stringify(dd));
+  check('自定义下拉分组清晰、仅列已安装字体且勾选当前项',
+    dd.groups.length >= 3 && dd.options.length === 12 && !dd.hiddenLeak && dd.selected === 'follow',
+    JSON.stringify(dd));
+  await page.click('.font-dropdown-menu .fd-option[data-value="kai"]');
+  await page.waitForTimeout(80);
+  check('点击自定义下拉项同步原生 select 与按钮文案并收起', await page.evaluate(() =>
+    document.getElementById('previewFontSelect').value === 'kai'
+    && document.getElementById('fontDropdownTrigger').textContent.includes('KaiTi')
+    && !document.querySelector('.font-dropdown-menu').classList.contains('open')));
+  await page.evaluate(() => { document.getElementById('previewFontSelect').value = 'follow'; });
 
   const follow = await read();
   check('跟随纸色时使用纸色自带字族（薄荷雾白 = 楷体）', /KaiTi/.test(follow.preview) && /KaiTi/.test(follow.h1), JSON.stringify(follow));

@@ -162,12 +162,12 @@ const SAMPLE = [
 
   console.log('\n== 装饰开关与藏书印 ==');
   await saveSettings(() => {
-    document.getElementById('readingStyleSelect').value = 'manuscript';
+    document.getElementById('readingStyleSelect').value = 'scroll';
     document.getElementById('bookSealEnabled').checked = true;
   });
   const sealOn = await read();
-  check('典藏手稿开启藏书印后出现', sealOn.seal === '知', sealOn.seal);
-  check('典藏手稿内边距 50px', sealOn.padding.includes('50px'), sealOn.padding);
+  check('书刊排版开启藏书印后出现', sealOn.seal === '知', sealOn.seal);
+  check('书刊排版内边距 48px', sealOn.padding.includes('48px'), sealOn.padding);
 
   await saveSettings(() => { document.getElementById('bookSealEnabled').checked = false; });
   const sealOff = await read();

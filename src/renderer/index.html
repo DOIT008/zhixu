@@ -1059,12 +1059,10 @@
           <div class="settings-group-title">书刊排版</div>
           <div class="settings-card">
             <div class="setting-row">
-              <div class="setting-info"><div class="setting-label">阅读风格</div><div class="setting-desc">四套书刊排版与纸页装饰风格，默认由所选纸张色统一决定字体（代码除外），可在下方单独指定预览字体；夜读暖墨自带深底。</div></div>
+              <div class="setting-info"><div class="setting-label">阅读风格</div><div class="setting-desc">书刊排版由下方纸张色决定具体版式与字族；夜读暖墨与经典模式不套用纸色。</div></div>
               <div class="setting-control">
                 <select id="readingStyleSelect">
-                  <option value="scroll">宣纸书卷 · 帘纹纸页</option>
-                  <option value="modern">现代书刊 · 清爽留白</option>
-                  <option value="manuscript">典藏手稿 · 稿纸框线</option>
+                  <option value="scroll">书刊排版 · 随纸张色</option>
                   <option value="night">夜读暖墨 · 深底暖光</option>
                   <option value="classic">经典 · 原 VitePress 排版</option>
                 </select>
@@ -1073,31 +1071,37 @@
             <div class="setting-row">
               <div class="setting-info"><div class="setting-label">预览字体</div><div class="setting-desc">只改预览页字族，编辑器仍保持等宽；选「跟随纸色」时由 15 组纸色各自决定字族。</div><div class="setting-desc" id="previewFontAvail" style="margin-top:6px;font-size:11px"></div></div>
               <div class="setting-control">
-                <select id="previewFontSelect">
-                  <option value="follow">跟随纸色（默认）</option>
-                  <optgroup label="黑体 · 现代清爽">
-                    <option value="yahei" data-check="Microsoft YaHei">微软雅黑 · Microsoft YaHei</option>
-                    <option value="notosans" data-check="Noto Sans SC">思源黑体 · Noto Sans SC</option>
-                    <option value="pingfang" data-check="PingFang SC">苹方 · PingFang SC</option>
-                    <option value="dengxian" data-check="DengXian">等线 · DengXian</option>
-                    <option value="simhei" data-check="SimHei">黑体 · SimHei</option>
-                    <option value="stxihei" data-check="STXihei">华文细黑 · STXihei</option>
-                  </optgroup>
-                  <optgroup label="宋体 · 书卷印刷">
-                    <option value="song" data-check="SimSun">宋体 · SimSun</option>
-                    <option value="notoserif" data-check="Noto Serif SC">思源宋体 · Noto Serif SC</option>
-                    <option value="stsong" data-check="STSong">华文宋体 · STSong</option>
-                    <option value="fang" data-check="FangSong">仿宋 · FangSong</option>
-                  </optgroup>
-                  <optgroup label="楷体 · 手写温润">
-                    <option value="lxgw" data-check="LXGW WenKai">霞鹜文楷 · LXGW WenKai</option>
-                    <option value="kai" data-check="KaiTi">楷体 · KaiTi</option>
-                    <option value="stkaiti" data-check="STKaiti">华文楷体 · STKaiti</option>
-                  </optgroup>
-                  <optgroup label="系统">
-                    <option value="system">系统默认 UI 字体</option>
-                  </optgroup>
-                </select>
+                <div class="font-dropdown" id="fontDropdown">
+                  <button type="button" class="font-dropdown-trigger" id="fontDropdownTrigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="fd-text">跟随纸色（默认）</span>
+                    <svg class="icon caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  <select id="previewFontSelect" class="fd-native-select" aria-label="预览字体">
+                    <option value="follow">跟随纸色（默认）</option>
+                    <optgroup label="黑体 · 现代清爽">
+                      <option value="yahei" data-check="Microsoft YaHei">微软雅黑 · Microsoft YaHei</option>
+                      <option value="notosans" data-check="Noto Sans SC">思源黑体 · Noto Sans SC</option>
+                      <option value="pingfang" data-check="PingFang SC">苹方 · PingFang SC</option>
+                      <option value="dengxian" data-check="DengXian">等线 · DengXian</option>
+                      <option value="simhei" data-check="SimHei">黑体 · SimHei</option>
+                      <option value="stxihei" data-check="STXihei">华文细黑 · STXihei</option>
+                    </optgroup>
+                    <optgroup label="宋体 · 书卷印刷">
+                      <option value="song" data-check="SimSun">宋体 · SimSun</option>
+                      <option value="notoserif" data-check="Noto Serif SC">思源宋体 · Noto Serif SC</option>
+                      <option value="stsong" data-check="STSong">华文宋体 · STSong</option>
+                      <option value="fang" data-check="FangSong">仿宋 · FangSong</option>
+                    </optgroup>
+                    <optgroup label="楷体 · 手写温润">
+                      <option value="lxgw" data-check="LXGW WenKai">霞鹜文楷 · LXGW WenKai</option>
+                      <option value="kai" data-check="KaiTi">楷体 · KaiTi</option>
+                      <option value="stkaiti" data-check="STKaiti">华文楷体 · STKaiti</option>
+                    </optgroup>
+                    <optgroup label="系统">
+                      <option value="system">系统默认 UI 字体</option>
+                    </optgroup>
+                  </select>
+                </div>
               </div>
             </div>
             <div class="setting-row stacked">
@@ -1241,7 +1245,7 @@
               <div class="setting-control"><label class="switch"><input type="checkbox" id="paperDecorEnabled" checked /><span class="switch-track"></span></label></div>
             </div>
             <div class="setting-row">
-              <div class="setting-info"><div class="setting-label">藏书印</div><div class="setting-desc">仅在「典藏手稿」页脚钤一枚朱砂印，印文取文档首字。</div></div>
+              <div class="setting-info"><div class="setting-label">藏书印</div><div class="setting-desc">在书刊页脚钤一枚印记，印文取文档首字；经典模式不适用。</div></div>
               <div class="setting-control"><label class="switch"><input type="checkbox" id="bookSealEnabled" /><span class="switch-track"></span></label></div>
             </div>
             <div class="setting-row">
