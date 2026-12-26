@@ -44,6 +44,11 @@ function check(name, ok, extra) {
   const url = 'file://' + path.resolve(__dirname, '..', 'src', 'renderer', 'index.html');
   await page.goto(url);
   await page.waitForFunction(() => !!window.__cmView, null, { timeout: 8000 });
+  // 书案工作台把字号/行高收进「格式」下拉，交互前先展开
+  const openFormat = () => page.evaluate(() => {
+    const wrap = document.querySelector('.wow-dropdown:has(#sizeSelect)');
+    if (wrap && !wrap.classList.contains('open')) wrap.querySelector('.wow-drop-trigger')?.click();
+  });
 
   const state = () => page.evaluate(() => ({
     sizeCap: document.querySelector('#sizeSelect .cs-cap')?.textContent.trim(),
@@ -63,6 +68,7 @@ function check(name, ok, extra) {
   check('行高 7 个选项都有说明', s.lineHints.length === 7, JSON.stringify(s.lineHints));
 
   // 切换字号：标签不能被覆盖
+  await openFormat();
   await page.click('#sizeSelect .custom-select-trigger');
   await page.click('#sizeSelect .custom-select-menu button[data-value="20"]');
   await page.waitForTimeout(120);
@@ -71,6 +77,7 @@ function check(name, ok, extra) {
   check('切换字号后数值更新', s.sizeVal === '20px', s.sizeVal);
 
   // 切换行高：标签不能被覆盖
+  await openFormat();
   await page.click('#lineHeightSelect .custom-select-trigger');
   await page.click('#lineHeightSelect .custom-select-menu button[data-value="1.5"]');
   await page.waitForTimeout(120);

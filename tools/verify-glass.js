@@ -52,17 +52,17 @@ const path = require('path');
       ink: cs('.markdown-body').color,
     };
   });
-  check('底层色雾渐变存在', light.beforeBg && light.beforeBg.includes('gradient'), (light.beforeBg || '').slice(0, 60));
+  check('书案案面无彩色渐变底雾', !light.beforeBg.includes('gradient'), (light.beforeBg || '').slice(0, 60));
   check('底雾已去除彩色块', !colorFog.test(light.beforeBg), (light.beforeBg || '').slice(0, 90));
-  check('框架面板半透明', /rgba\(/.test(light.panelBg) && !/, 1\)/.test(light.panelBg), light.panelBg);
-  check('框架面板 backdrop-filter 生效', /blur/.test(light.panelFilter || ''), light.panelFilter);
+  check('书案框架面板为实色纸面', isSolid(light.panelBg), light.panelBg);
+  check('书案框架面板无模糊', !/blur/.test(light.panelFilter || ''), light.panelFilter);
   check('编辑区实色不透雾', isSolid(light.editorBg), light.editorBg);
   check('预览区实色不透雾', isSolid(light.previewBg), light.previewBg);
   check('阅读区无多余模糊', !/blur/.test(light.editorFilter || ''), light.editorFilter);
-  check('顶栏 backdrop-filter 生效', /blur/.test(light.titleFilter || ''), light.titleFilter);
-  check('工具栏 backdrop-filter 生效', /blur/.test(light.toolbarFilter || ''), light.toolbarFilter);
-  check('状态栏 backdrop-filter 生效', /blur/.test(light.statusFilter || ''), light.statusFilter);
-  check('正文墨色为深色(可读)', light.ink === 'rgb(31, 41, 55)' || light.ink === 'rgb(31, 35, 41)', light.ink);
+  check('书案顶栏无模糊', !/blur/.test(light.titleFilter || ''), light.titleFilter);
+  check('书案工具栏无模糊', !/blur/.test(light.toolbarFilter || ''), light.toolbarFilter);
+  check('书案状态栏无模糊', !/blur/.test(light.statusFilter || ''), light.statusFilter);
+  check('正文墨色为深色(可读)', (()=>{const m=light.ink.match(/\d+/g);return m&&m.length>=3&&(+m[0]+ +m[1]+ +m[2])<220;})(), light.ink);
 
   await page.evaluate(() => document.body.classList.add('theme-dark'));
   await page.waitForTimeout(100);
@@ -76,10 +76,10 @@ const path = require('path');
       previewBg: cs('#previewPane').backgroundColor,
     };
   });
-  check('暗色底雾存在', dark.beforeBg && dark.beforeBg.includes('gradient'), (dark.beforeBg || '').slice(0, 60));
+  check('暗色案面无彩色渐变底雾', !dark.beforeBg.includes('gradient'), (dark.beforeBg || '').slice(0, 60));
   check('暗色底雾已去除彩色块', !colorFog.test(dark.beforeBg), (dark.beforeBg || '').slice(0, 90));
-  check('暗色框架面板半透明', /rgba\(/.test(dark.panelBg), dark.panelBg);
-  check('暗色框架面板 backdrop-filter 生效', /blur/.test(dark.panelFilter || ''), dark.panelFilter);
+  check('暗色框架面板为实色纸面', isSolid(dark.panelBg), dark.panelBg);
+  check('暗色框架面板无模糊', !/blur/.test(dark.panelFilter || ''), dark.panelFilter);
   check('暗色编辑区实色', isSolid(dark.editorBg), dark.editorBg);
   check('暗色预览区实色', isSolid(dark.previewBg), dark.previewBg);
 

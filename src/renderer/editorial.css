@@ -1,0 +1,2185 @@
+/* ============================================================
+   知序 · 书案视觉体系（Desk & Folio）
+   启用类：ui-prop-sujian ui-prop-round4 ui-editorial ui-round-8
+   由 tools 下 6 份已确认效果图样式 1:1 合并，勿随意改动顺序。
+   ============================================================ */
+
+/* ---------- ui-style-proposal.css ---------- */
+/* ==========================================================================
+   界面统一方案演示样式（仅外壳，不动预览纸色与排版）
+   A · 素笺：暖纸灰 + 细线拼接 + 直角 + 单色墨绿       [body.ui-prop-sujian]
+   B · 素墨：冷中性灰 + 细线拼接 + 6px 圆角 + 石墨强调  [body.ui-prop-sumo]
+   ========================================================================== */
+
+/* ---------------- A · 素笺（推荐） ---------------- */
+body.ui-prop-sujian {
+  --accent: #3f6b58;
+  --accent-strong: #315645;
+  --accent-soft: rgba(63, 107, 88, .10);
+  --text: #242621;
+  --text-soft: #5d6058;
+  --text-faint: #83867d;
+  --paper: #f5f4ef;
+  --paper-panel: #fbfaf6;
+  --paper-bar: #fbfaf6;
+  --paper-solid: #fffefa;
+  --paper-line: #dedcd3;
+  --paper-line-soft: #e7e5dc;
+  --glass: #fbfaf6;
+  --glass-strong: #fbfaf6;
+  --glass-border: #dedcd3;
+  --menu-bg: #fbfaf6;
+  --modal-bg: #fbfaf6;
+  --shadow: none;
+  --shadow-sm: none;
+  --shadow-pop: 0 10px 30px rgba(36, 38, 33, .12);
+  --radius: 0px;
+  --cm-active-bg: rgba(63, 107, 88, .055);
+}
+body.ui-prop-sujian::before { display: none !important; }
+body.ui-prop-sujian.theme-dark {
+  --accent: #84ae98;
+  --accent-strong: #a0c5b0;
+  --accent-soft: rgba(132, 174, 152, .13);
+  --text: #e4e2da;
+  --text-soft: #aaaca2;
+  --text-faint: #7e8178;
+  --paper: #1b1d1a;
+  --paper-panel: #20221f;
+  --paper-bar: #20221f;
+  --paper-solid: #1e201d;
+  --paper-line: #363a34;
+  --paper-line-soft: #31352f;
+  --glass: #20221f;
+  --glass-strong: #20221f;
+  --glass-border: #363a34;
+  --menu-bg: #20221f;
+  --modal-bg: #20221f;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, .45);
+}
+body.ui-prop-sujian.theme-dark::before { display: none !important; }
+html:has(body.ui-prop-sujian), html:has(body.ui-prop-sujian.theme-dark) { background: var(--paper); }
+
+/* ---------------- B · 素墨 ---------------- */
+body.ui-prop-sumo {
+  --accent: #3c4c58;
+  --accent-strong: #2b3943;
+  --accent-soft: rgba(60, 76, 88, .10);
+  --text: #20252a;
+  --text-soft: #5a646e;
+  --text-faint: #838d97;
+  --paper: #eef0f1;
+  --paper-panel: #f8f9f9;
+  --paper-bar: #f8f9f9;
+  --paper-solid: #ffffff;
+  --paper-line: #d5dadd;
+  --paper-line-soft: #dfe3e5;
+  --glass: #f8f9f9;
+  --glass-strong: #f8f9f9;
+  --glass-border: #d5dadd;
+  --menu-bg: #f8f9f9;
+  --modal-bg: #f8f9f9;
+  --shadow: none;
+  --shadow-sm: none;
+  --shadow-pop: 0 8px 24px rgba(32, 37, 42, .12);
+  --radius: 6px;
+  --cm-active-bg: rgba(60, 76, 88, .055);
+}
+body.ui-prop-sumo::before { display: none !important; }
+body.ui-prop-sumo.theme-dark {
+  --accent: #9fb0bc;
+  --accent-strong: #bac8d2;
+  --accent-soft: rgba(159, 176, 188, .13);
+  --text: #e4e7e9;
+  --text-soft: #a5aeb5;
+  --text-faint: #78828a;
+  --paper: #171a1c;
+  --paper-panel: #1d2124;
+  --paper-bar: #1d2124;
+  --paper-solid: #1b1f22;
+  --paper-line: #32383c;
+  --paper-line-soft: #2c3236;
+  --glass: #1d2124;
+  --glass-strong: #1d2124;
+  --glass-border: #32383c;
+  --menu-bg: #1d2124;
+  --modal-bg: #1d2124;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, .45);
+}
+body.ui-prop-sumo.theme-dark::before { display: none !important; }
+html:has(body.ui-prop-sumo), html:has(body.ui-prop-sumo.theme-dark) { background: var(--paper); }
+
+/* ---------------- 共用：去掉玻璃雾、彩雾底、阴影堆叠 ---------------- */
+body.ui-prop-sujian .titlebar, body.ui-prop-sujian .toolbar, body.ui-prop-sujian .statusbar,
+body.ui-prop-sumo .titlebar, body.ui-prop-sumo .toolbar, body.ui-prop-sumo .statusbar,
+body.ui-prop-sujian.theme-dark .titlebar, body.ui-prop-sujian.theme-dark .toolbar, body.ui-prop-sujian.theme-dark .statusbar,
+body.ui-prop-sumo.theme-dark .titlebar, body.ui-prop-sumo.theme-dark .toolbar, body.ui-prop-sumo.theme-dark .statusbar {
+  background: var(--paper-bar);
+  border-color: var(--paper-line-soft);
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body.ui-prop-sujian .main, body.ui-prop-sumo .main,
+body.ui-prop-sujian.theme-dark .main, body.ui-prop-sumo.theme-dark .main {
+  padding: 0; background: var(--paper); box-shadow: none !important;
+}
+body.ui-prop-sujian .main > .panel, body.ui-prop-sumo .main > .panel,
+body.ui-prop-sujian .panel, body.ui-prop-sumo .panel,
+body.ui-prop-sujian #editorPane, body.ui-prop-sujian #previewPane,
+body.ui-prop-sumo #editorPane, body.ui-prop-sumo #previewPane,
+body.ui-prop-sujian.theme-dark .panel, body.ui-prop-sumo.theme-dark .panel {
+  background: var(--paper-panel);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  margin: 0;
+}
+body.ui-prop-sumo .panel, body.ui-prop-sumo.theme-dark .panel { border-radius: var(--radius); }
+body.ui-prop-sujian .main > .panel + .panel, body.ui-prop-sujian .main > .sidebar + .panel,
+body.ui-prop-sumo .main > .panel + .panel, body.ui-prop-sumo .main > .sidebar + .panel {
+  border-left: 1px solid var(--paper-line);
+}
+body.ui-prop-sujian .sidebar, body.ui-prop-sumo .sidebar,
+body.ui-prop-sujian.theme-dark .sidebar, body.ui-prop-sumo.theme-dark .sidebar {
+  background: var(--paper-panel); border-right: 1px solid var(--paper-line);
+}
+body.ui-prop-sujian .splitter, body.ui-prop-sumo .splitter {
+  width: 1px !important; background: var(--paper-line);
+}
+body.ui-prop-sujian .splitter::before, body.ui-prop-sujian .splitter-grip,
+body.ui-prop-sumo .splitter::before, body.ui-prop-sumo .splitter-grip { display: none; }
+body.ui-prop-sujian .splitter:hover, body.ui-prop-sumo .splitter:hover { background: var(--accent); }
+
+/* 面板头：统一 1px 细线 */
+body.ui-prop-sujian .pane-head, body.ui-prop-sumo .pane-head,
+body.ui-prop-sujian.theme-dark .pane-head, body.ui-prop-sumo.theme-dark .pane-head {
+  background: var(--paper-bar);
+  border-bottom: 1px solid var(--paper-line-soft);
+}
+body.ui-prop-sujian .sidebar-tab, body.ui-prop-sumo .sidebar-tab {
+  border-radius: 0;
+}
+body.ui-prop-sujian .sidebar-tab.active, body.ui-prop-sumo .sidebar-tab.active {
+  background: transparent; color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+body.ui-prop-sujian .sidebar-tab:hover, body.ui-prop-sumo .sidebar-tab:hover {
+  background: var(--accent-soft);
+}
+
+/* 工具按钮：直角/小圆角、无浮起、无呼吸光圈 */
+body.ui-prop-sujian .tool-btn, body.ui-prop-sumo .tool-btn,
+body.ui-prop-sujian .icon-btn, body.ui-prop-sumo .icon-btn,
+body.ui-prop-sujian .mini-btn, body.ui-prop-sumo .mini-btn,
+body.ui-prop-sujian .pane-head .mini-btn, body.ui-prop-sumo .pane-head .mini-btn,
+body.ui-prop-sujian .app-menu-trigger, body.ui-prop-sumo .app-menu-trigger {
+  border-radius: 2px;
+  transition: background-color .12s ease, color .12s ease;
+}
+body.ui-prop-sumo .tool-btn, body.ui-prop-sumo .icon-btn,
+body.ui-prop-sumo .mini-btn, body.ui-prop-sumo .app-menu-trigger { border-radius: 5px; }
+body.ui-prop-sujian .tool-btn:hover, body.ui-prop-sumo .tool-btn:hover,
+body.ui-prop-sujian .pane-head .mini-btn:hover, body.ui-prop-sumo .pane-head .mini-btn:hover,
+body.ui-prop-sujian .pane-head .icon-btn:hover, body.ui-prop-sumo .pane-head .icon-btn:hover {
+  transform: none;
+}
+body.ui-prop-sujian .tool-btn.format-painter-active,
+body.ui-prop-sumo .tool-btn.format-painter-active {
+  animation: none;
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
+}
+body.ui-prop-sujian .tool-btn.primary, body.ui-prop-sumo .tool-btn.primary {
+  box-shadow: none; border-radius: 2px;
+}
+body.ui-prop-sumo .tool-btn.primary { border-radius: 5px; }
+body.ui-prop-sujian .toolbar .sep, body.ui-prop-sumo .toolbar .sep {
+  height: 18px; width: 1px; background: var(--paper-line);
+}
+
+/* 自定义下拉/浮层：细线、克制阴影、统一圆角 */
+body.ui-prop-sujian .dropdown, body.ui-prop-sumo .dropdown,
+body.ui-prop-sujian .custom-select-menu, body.ui-prop-sumo .custom-select-menu,
+body.ui-prop-sujian .custom-select-trigger, body.ui-prop-sumo .custom-select-trigger,
+body.ui-prop-sujian .font-dropdown-trigger, body.ui-prop-sumo .font-dropdown-trigger,
+body.ui-prop-sujian .font-dropdown-menu, body.ui-prop-sumo .font-dropdown-menu,
+body.ui-prop-sujian .app-menu-panel, body.ui-prop-sumo .app-menu-panel,
+body.ui-prop-sujian .pane-head .pane-width-select .custom-select-trigger,
+body.ui-prop-sumo .pane-head .pane-width-select .custom-select-trigger {
+  background: var(--menu-bg);
+  border: 1px solid var(--paper-line);
+  border-radius: 2px;
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body.ui-prop-sumo .dropdown, body.ui-prop-sumo .custom-select-menu,
+body.ui-prop-sumo .custom-select-trigger, body.ui-prop-sumo .font-dropdown-trigger,
+body.ui-prop-sumo .font-dropdown-menu, body.ui-prop-sumo .app-menu-panel { border-radius: 5px; }
+body.ui-prop-sujian .custom-select-menu, body.ui-prop-sujian .font-dropdown-menu,
+body.ui-prop-sujian .dropdown, body.ui-prop-sujian .app-menu-panel { box-shadow: var(--shadow-pop); }
+body.ui-prop-sujian .custom-select-trigger, body.ui-prop-sumo .custom-select-trigger,
+body.ui-prop-sujian .pane-head .pane-width-select .custom-select-trigger,
+body.ui-prop-sumo .pane-head .pane-width-select .custom-select-trigger { box-shadow: none; }
+body.ui-prop-sujian .dropdown button:hover, body.ui-prop-sumo .dropdown button:hover { border-radius: 2px; }
+body.ui-prop-sumo .dropdown button:hover { border-radius: 4px; }
+body.ui-prop-sujian .dropdown .vp-tag, body.ui-prop-sumo .dropdown .vp-tag,
+body.ui-prop-sujian .paper-chip-head em, body.ui-prop-sumo .paper-chip-head em,
+body.ui-prop-sujian .paper-chip-current, body.ui-prop-sumo .paper-chip-current {
+  border-radius: 0; background: transparent; border: 1px solid var(--paper-line);
+  color: var(--text-faint); font-weight: 500;
+}
+
+/* 状态胶囊 → 纯文字 + 细线，取消彩色圆角药丸 */
+body.ui-prop-sujian .doc-state, body.ui-prop-sumo .doc-state,
+body.ui-prop-sujian .doc-state.dirty, body.ui-prop-sumo .doc-state.dirty,
+body.ui-prop-sujian .doc-state.empty, body.ui-prop-sumo .doc-state.empty {
+  background: transparent; border: 0; border-radius: 0;
+  padding: 0; color: var(--text-faint); font-weight: 500; letter-spacing: 0;
+}
+body.ui-prop-sujian .doc-state::before, body.ui-prop-sumo .doc-state::before {
+  width: 5px; height: 5px; border-radius: 0; background: var(--accent); margin-right: 6px;
+}
+body.ui-prop-sujian .doc-state.dirty::before, body.ui-prop-sumo .doc-state.dirty::before { background: #b07b3c; }
+body.ui-prop-sujian .doc-state.empty::before, body.ui-prop-sumo .doc-state.empty::before { background: var(--text-faint); }
+
+/* 弹窗：实色纸面 + 1px 细线，去毛玻璃 */
+body.ui-prop-sujian .modal, body.ui-prop-sumo .modal,
+body.ui-prop-sujian.theme-dark .modal, body.ui-prop-sumo.theme-dark .modal {
+  background: var(--modal-bg);
+  border: 1px solid var(--paper-line);
+  border-radius: 0;
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  animation: none;
+}
+body.ui-prop-sumo .modal, body.ui-prop-sumo.theme-dark .modal { border-radius: 8px; }
+body.ui-prop-sujian .modal-backdrop, body.ui-prop-sumo .modal-backdrop { background: rgba(28, 30, 26, .32); }
+body.ui-prop-sujian.theme-dark .modal-backdrop, body.ui-prop-sumo.theme-dark .modal-backdrop { background: rgba(0, 0, 0, .52); }
+
+/* 设置面板：左侧导航去绿底，选中态用 2px 竖线 */
+body.ui-prop-sujian .settings-nav, body.ui-prop-sumo .settings-nav,
+body.ui-prop-sujian.theme-dark .settings-nav, body.ui-prop-sumo.theme-dark .settings-nav {
+  background: var(--paper-bar);
+  border-right: 1px solid var(--paper-line);
+}
+body.ui-prop-sujian .settings-nav-item, body.ui-prop-sumo .settings-nav-item {
+  border-radius: 0; height: 36px; color: var(--text-soft); font-weight: 500;
+}
+body.ui-prop-sumo .settings-nav-item { border-radius: 4px; }
+body.ui-prop-sujian .settings-nav-item.active, body.ui-prop-sumo .settings-nav-item.active,
+body.ui-prop-sujian.theme-dark .settings-nav-item.active, body.ui-prop-sumo.theme-dark .settings-nav-item.active {
+  background: var(--accent-soft); color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+body.ui-prop-sujian .settings-search, body.ui-prop-sumo .settings-search,
+body.ui-prop-sujian .settings-card, body.ui-prop-sumo .settings-card,
+body.ui-prop-sujian.theme-dark .settings-card, body.ui-prop-sumo.theme-dark .settings-card {
+  background: transparent; border: 1px solid var(--paper-line);
+  border-radius: 0; box-shadow: none;
+}
+body.ui-prop-sumo .settings-search, body.ui-prop-sumo .settings-card { border-radius: 5px; }
+body.ui-prop-sujian .settings-group-title, body.ui-prop-sumo .settings-group-title {
+  font-weight: 600; color: var(--text-faint); letter-spacing: .03em;
+}
+body.ui-prop-sujian .setting-label, body.ui-prop-sumo .setting-label { font-weight: 600; }
+body.ui-prop-sujian .setting-desc, body.ui-prop-sumo .setting-desc { color: var(--text-faint); }
+body.ui-prop-sujian .setting-control select, body.ui-prop-sujian .setting-control input,
+body.ui-prop-sujian .setting-field input,
+body.ui-prop-sujian.theme-dark .setting-control select, body.ui-prop-sujian.theme-dark .setting-control input,
+body.ui-prop-sumo .setting-control select, body.ui-prop-sumo .setting-control input,
+body.ui-prop-sumo .setting-field input,
+body.ui-prop-sumo.theme-dark .setting-control select, body.ui-prop-sumo.theme-dark .setting-control input {
+  background: var(--modal-bg); border: 1px solid var(--paper-line); border-radius: 2px;
+  box-shadow: none;
+}
+body.ui-prop-sumo .setting-control select, body.ui-prop-sumo .setting-control input,
+body.ui-prop-sumo .setting-field input { border-radius: 4px; }
+body.ui-prop-sujian .settings-ws-hint, body.ui-prop-sumo .settings-ws-hint,
+body.ui-prop-sujian .settings-ws-hint.warn, body.ui-prop-sumo .settings-ws-hint.warn,
+body.ui-prop-sujian.theme-dark .settings-ws-hint, body.ui-prop-sumo.theme-dark .settings-ws-hint,
+body.ui-prop-sujian.theme-dark .settings-ws-hint.warn, body.ui-prop-sumo.theme-dark .settings-ws-hint.warn {
+  background: transparent; border: 1px solid var(--paper-line); border-radius: 0;
+  color: var(--text-faint); font-weight: 400;
+}
+body.ui-prop-sujian .settings-footer, body.ui-prop-sumo .settings-footer,
+body.ui-prop-sujian.theme-dark .settings-footer, body.ui-prop-sumo.theme-dark .settings-footer {
+  background: var(--paper-bar); border-top: 1px solid var(--paper-line);
+}
+body.ui-prop-sujian .settings-section-title, body.ui-prop-sumo .settings-section-title {
+  color: var(--text-faint); border-bottom-color: var(--paper-line-soft); font-weight: 600;
+}
+
+/* 按钮：单一墨色主按钮，无投影 */
+body.ui-prop-sujian .btn, body.ui-prop-sumo .btn {
+  border-radius: 2px; border: 1px solid var(--paper-line);
+  background: var(--modal-bg); color: var(--text-soft);
+  box-shadow: none; font-weight: 600;
+}
+body.ui-prop-sumo .btn { border-radius: 5px; }
+body.ui-prop-sujian .btn.primary, body.ui-prop-sumo .btn.primary,
+body.ui-prop-sujian .btn-primary, body.ui-prop-sumo .btn-primary {
+  background: #3f6b58; border-color: #3f6b58; color: #fbfaf6; box-shadow: none;
+}
+body.ui-prop-sumo .btn.primary, body.ui-prop-sumo .btn-primary { background: #3c4c58; border-color: #3c4c58; }
+body.ui-prop-sujian .btn.primary:hover, body.ui-prop-sumo .btn.primary:hover { filter: brightness(1.06); }
+body.ui-prop-sujian.theme-dark .btn.primary { background: #84ae98; border-color: #84ae98; color: #1b1d1a; }
+body.ui-prop-sumo.theme-dark .btn.primary { background: #9fb0bc; border-color: #9fb0bc; color: #171a1c; }
+
+/* 纸色卡片：1px 细线，取消绿色高亮徽章与蓝色选中药丸 */
+body.ui-prop-sujian .paper-chip, body.ui-prop-sumo .paper-chip,
+body.ui-prop-sujian.theme-dark .paper-chip, body.ui-prop-sumo.theme-dark .paper-chip {
+  background: transparent; border: 1px solid var(--paper-line);
+  border-radius: 0; box-shadow: none; padding: 11px 12px 12px;
+}
+body.ui-prop-sumo .paper-chip { border-radius: 5px; }
+body.ui-prop-sujian .paper-chip.selected, body.ui-prop-sumo .paper-chip.selected {
+  border: 1px solid var(--accent); padding: 11px 12px 12px;
+  box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft);
+}
+body.ui-prop-sujian .paper-tile, body.ui-prop-sumo .paper-tile { border-radius: 0; border-color: var(--paper-line); }
+body.ui-prop-sumo .paper-tile { border-radius: 3px; }
+body.ui-prop-sujian .paper-chip-desc b, body.ui-prop-sumo .paper-chip-desc b { color: var(--text-soft); }
+
+/* 取消时段情绪色：强调色全时段统一，避免与 15 组纸色互相打架 */
+body.ui-prop-sujian.mood-morning, body.ui-prop-sujian.mood-day,
+body.ui-prop-sujian.mood-dusk, body.ui-prop-sujian.mood-night,
+body.ui-prop-sujian.theme-dark.mood-morning, body.ui-prop-sujian.theme-dark.mood-day,
+body.ui-prop-sujian.theme-dark.mood-dusk, body.ui-prop-sujian.theme-dark.mood-night {
+  --accent: #3f6b58;
+  --accent-strong: #315645;
+  --accent-soft: rgba(63, 107, 88, .10);
+}
+body.ui-prop-sujian.theme-dark.mood-morning, body.ui-prop-sujian.theme-dark.mood-day,
+body.ui-prop-sujian.theme-dark.mood-dusk, body.ui-prop-sujian.theme-dark.mood-night {
+  --accent: #84ae98;
+  --accent-strong: #a0c5b0;
+  --accent-soft: rgba(132, 174, 152, .13);
+}
+body.ui-prop-sumo.mood-morning, body.ui-prop-sumo.mood-day,
+body.ui-prop-sumo.mood-dusk, body.ui-prop-sumo.mood-night,
+body.ui-prop-sumo.theme-dark.mood-morning, body.ui-prop-sumo.theme-dark.mood-day,
+body.ui-prop-sumo.theme-dark.mood-dusk, body.ui-prop-sumo.theme-dark.mood-night {
+  --accent: #3c4c58;
+  --accent-strong: #2b3943;
+  --accent-soft: rgba(60, 76, 88, .10);
+}
+body.ui-prop-sumo.theme-dark.mood-morning, body.ui-prop-sumo.theme-dark.mood-day,
+body.ui-prop-sumo.theme-dark.mood-dusk, body.ui-prop-sumo.theme-dark.mood-night {
+  --accent: #9fb0bc;
+  --accent-strong: #bac8d2;
+  --accent-soft: rgba(159, 176, 188, .13);
+}
+
+/* 状态点与工具栏彩色字：回归中性，只保留必要语义 */
+body.ui-prop-sujian .status-dot, body.ui-prop-sumo .status-dot,
+body.ui-prop-sujian .mood-dot, body.ui-prop-sumo .mood-dot,
+body.ui-prop-sujian #statusMood::before, body.ui-prop-sumo #statusMood::before {
+  border-radius: 0;
+  background: var(--text-faint);
+}
+body.ui-prop-sujian .color-trigger .color-letter,
+body.ui-prop-sumo .color-trigger .color-letter,
+body.ui-prop-sujian .color-trigger .color-letter#hlLetter,
+body.ui-prop-sumo .color-trigger .color-letter#hlLetter {
+  color: var(--text-soft); background: transparent; padding: 0;
+}
+body.ui-prop-sujian .color-trigger .color-underline,
+body.ui-prop-sumo .color-trigger .color-underline { border-radius: 0; height: 2px; bottom: 3px; }
+
+/* 编辑区当前行：去掉青色荧光与绿色竖线，与其他细线语言一致 */
+body.ui-prop-sujian .current-line, body.ui-prop-sumo .current-line,
+body.ui-prop-sujian.theme-dark .current-line, body.ui-prop-sumo.theme-dark .current-line {
+  background: var(--cm-active-bg);
+  border-left: 1px solid var(--paper-line);
+  border-radius: 0;
+}
+body.ui-prop-sujian .cm-host .cm-activeLine, body.ui-prop-sumo .cm-host .cm-activeLine {
+  background: var(--cm-active-bg);
+  border-radius: 0;
+}
+body.ui-prop-sujian .cm-host .cm-activeLine.cm-heading,
+body.ui-prop-sumo .cm-host .cm-activeLine.cm-heading { margin-top: 0; }
+
+/* 工具栏下拉与空态按钮：收进同一套线框体系 */
+body.ui-prop-sujian .custom-select-trigger, body.ui-prop-sumo .custom-select-trigger,
+body.ui-prop-sujian.theme-dark .custom-select-trigger, body.ui-prop-sumo.theme-dark .custom-select-trigger {
+  background: var(--modal-bg); color: var(--text);
+  border: 1px solid var(--paper-line); border-radius: 2px;
+  box-shadow: none;
+}
+body.ui-prop-sumo .custom-select-trigger { border-radius: 5px; }
+body.ui-prop-sujian .empty-action, body.ui-prop-sumo .empty-action,
+body.ui-prop-sujian.theme-dark .empty-action, body.ui-prop-sumo.theme-dark .empty-action {
+  background: transparent; border: 1px solid var(--paper-line);
+  border-radius: 2px; color: var(--text-soft); font-weight: 600;
+  box-shadow: none;
+}
+body.ui-prop-sumo .empty-action { border-radius: 5px; }
+body.ui-prop-sujian .empty-action:hover, body.ui-prop-sumo .empty-action:hover {
+  background: var(--accent-soft); border-color: var(--accent); color: var(--text);
+}
+
+/* 暗色预览底与纸面一致，消除上下白条 */
+body.ui-prop-sujian.theme-dark #previewBody, body.ui-prop-sumo.theme-dark #previewBody {
+  background: var(--paper-panel);
+}
+
+/* 品牌名：不再用高饱和绿 */
+body.ui-prop-sujian .brand span { color: var(--text); }
+body.ui-prop-sumo .brand span { color: var(--text); }
+body.ui-prop-sujian .icon, body.ui-prop-sumo .icon { stroke-width: 1.6; }
+
+/* 动效收敛：去掉浮起与上移，只留 120ms 颜色过渡 */
+/* 动效收敛：去掉浮起与上移，但保留预览 A/B 平面切换与快照过渡 */
+body.ui-prop-sujian *:not(.markdown-body):not(.book-page-ghost),
+body.ui-prop-sumo *:not(.markdown-body):not(.book-page-ghost) { animation: none !important; }
+/* 书案案面为纯色纸，去掉旧版四角彩色径向雾 */
+body.ui-prop-sujian::before, body.ui-prop-sumo::before {
+  display: none !important;
+  background-image: none !important;
+}
+
+/* ---------------- A+ · 素笺 + 4px 轻圆角（选定方向） ---------------- */
+/* 叠加在 ui-prop-sujian 之上：面板/按钮/控件统一 4px，弹窗 6px，提示块保持 6px */
+body.ui-prop-round4 .panel, body.ui-prop-round4 .modal,
+body.ui-prop-round4 .tool-btn, body.ui-prop-round4 .icon-btn,
+body.ui-prop-round4 .mini-btn, body.ui-prop-round4 .btn,
+body.ui-prop-round4 .custom-select-trigger, body.ui-prop-round4 .font-dropdown-trigger,
+body.ui-prop-round4 .dropdown, body.ui-prop-round4 .custom-select-menu,
+body.ui-prop-round4 .font-dropdown-menu, body.ui-prop-round4 .app-menu-panel,
+body.ui-prop-round4 .settings-search, body.ui-prop-round4 .settings-card,
+body.ui-prop-round4 .setting-control select, body.ui-prop-round4 .setting-control input,
+body.ui-prop-round4 .setting-field input, body.ui-prop-round4 .paper-chip,
+body.ui-prop-round4 .paper-tile, body.ui-prop-round4 .empty-action,
+body.ui-prop-round4 .settings-nav-item, body.ui-prop-round4 .dropdown button:hover,
+body.ui-prop-round4 .pane-head .pane-width-select .custom-select-trigger,
+body.ui-prop-round4 .custom-select-trigger:hover,
+body.ui-prop-round4 .tool-btn.primary, body.ui-prop-round4 .doc-state {
+  border-radius: 4px;
+}
+body.ui-prop-round4 .modal { border-radius: 6px; }
+body.ui-prop-round4 .color-trigger .color-underline { border-radius: 1px; }
+
+/* ---------------- 图标一律裸线稿：去掉所有装饰性底框与色块 ---------------- */
+body.ui-prop-sujian .empty-icon-wrap {
+  background: none; border: 0; border-radius: 0;
+  width: auto; height: auto; color: var(--text-faint);
+}
+body.ui-prop-sujian .empty-icon-wrap .icon { width: 24px; height: 24px; stroke-width: 1.5; }
+body.ui-prop-sujian .modal-icon,
+body.ui-prop-sujian .modal-icon.accent,
+body.ui-prop-sujian .modal-icon.warn {
+  background: none; border: 0; border-radius: 0; color: var(--text-faint);
+}
+body.ui-prop-sujian .modal-icon .icon { width: 18px; height: 18px; stroke-width: 1.5; }
+body.ui-prop-sujian .modal-head { padding-right: 0; }
+body.ui-prop-sujian .tab.active {
+  background: transparent; border: 0; border-radius: 0;
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text);
+}
+body.ui-prop-sujian .tab:hover { background: var(--accent-soft); border-radius: 4px; }
+body.ui-prop-sujian .settings-nav-item.active,
+body.ui-prop-sujian.theme-dark .settings-nav-item.active {
+  background: transparent; border-radius: 0;
+  color: var(--text); font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+body.ui-prop-sujian .paper-chip.selected {
+  background: transparent; box-shadow: inset 0 0 0 1px var(--accent);
+}
+body.ui-prop-sujian .empty-action {
+  background: transparent; border-color: var(--paper-line); color: var(--text-soft);
+}
+body.ui-prop-sujian .tool-btn:hover,
+body.ui-prop-sujian .icon-btn:hover,
+body.ui-prop-sujian .mini-btn:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+body.ui-prop-sujian .sidebar-tab, body.ui-prop-sujian.theme-dark .sidebar-tab {
+  background: transparent; box-shadow: none; border-radius: 0;
+}
+body.ui-prop-sujian .sidebar-tab.active, body.ui-prop-sujian.theme-dark .sidebar-tab.active {
+  background: transparent; color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+body.ui-prop-sujian .note, body.ui-prop-sujian .note.warn,
+body.ui-prop-sujian.theme-dark .note, body.ui-prop-sujian.theme-dark .note.warn {
+  background: transparent; border: 1px solid var(--paper-line); color: var(--text-soft);
+}
+body.ui-prop-round4 .note { border-radius: 4px; }
+
+/* ---------------- 菜单字阶与行高统一：一套字族、一套节奏、不割裂 ---------------- */
+/* 一级菜单 14px / 36px，二级动作 13.5px / 34px，同字重 500；分组标题 11.5px */
+body.ui-prop-sujian .app-menu-panel .menu-trigger,
+body.ui-prop-sujian .app-menu-foot button {
+  height: 36px; padding: 8px 12px; border-radius: 0;
+  font-size: 14px; font-weight: 500; line-height: 1.5;
+}
+body.ui-prop-sujian .app-menu-panel .dropdown button,
+body.ui-prop-sujian .app-menu-panel .menu-submenu > .submenu-trigger,
+body.ui-prop-sujian .dropdown button {
+  min-height: 34px; padding: 7px 12px; border-radius: 0;
+  font-size: 13.5px; font-weight: 500; line-height: 1.5;
+}
+body.ui-prop-sujian .app-menu-foot .menu-hint { font-size: 11.5px; font-weight: 400; }
+body.ui-prop-sujian .app-menu-search,
+body.ui-prop-sujian.theme-dark .app-menu-search {
+  background: var(--menu-bg); padding: 0 0 10px;
+}
+body.ui-prop-sujian .app-menu-search input {
+  height: 34px; padding: 0 12px; border-radius: 4px;
+  background: var(--modal-bg); border: 1px solid var(--paper-line);
+  color: var(--text); font-size: 13.5px;
+}
+body.ui-prop-sujian .app-menu-panel .dropdown-group-title { margin-top: 4px; }
+body.ui-prop-sujian .app-menu-panel .dropdown-group-title,
+body.ui-prop-sujian .dropdown-group-title {
+  padding: 10px 12px 5px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .04em; line-height: 1.4;
+}
+body.ui-prop-sujian .dropdown .menu-hint,
+body.ui-prop-sujian .app-menu-panel .dropdown .submenu .recent-path {
+  font-size: 11.5px; font-weight: 400; line-height: 1.4;
+}
+body.ui-prop-sujian .app-menu-panel .dropdown .divider,
+body.ui-prop-sujian .dropdown .divider { margin: 6px 12px; }
+body.ui-prop-sujian .app-menu-panel .menu-trigger:hover,
+body.ui-prop-sujian .app-menu-panel .menu-group.open > .menu-trigger,
+body.ui-prop-sujian .dropdown button:hover,
+body.ui-prop-sujian .app-menu-panel .dropdown button:hover,
+body.ui-prop-sujian .app-menu-panel .menu-submenu > .submenu-trigger:hover,
+body.ui-prop-sujian .app-menu-panel .menu-submenu.open > .submenu-trigger,
+body.ui-prop-sujian .app-menu-foot button:hover {
+  background: transparent; color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+body.ui-prop-sujian .sidebar-tab { font-size: 13px; font-weight: 500; line-height: 1.5; padding: 6px 12px; }
+body.ui-prop-sujian .pane-head { font-size: 12.5px; }
+body.ui-prop-sujian .settings-nav-label { font-size: 11.5px; font-weight: 600; line-height: 1.4; }
+body.ui-prop-sujian .settings-nav-item { font-size: 13.5px; font-weight: 500; line-height: 1.5; height: 38px; }
+body.ui-prop-sujian .settings-group-title { font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+body.ui-prop-sujian .setting-label { font-size: 13.5px; line-height: 1.5; }
+body.ui-prop-sujian .modal h2, body.ui-prop-sujian .modal-head h2 { font-size: 18px; font-weight: 600; line-height: 1.4; }
+body.ui-prop-sujian .modal .desc, body.ui-prop-sujian .modal-head .desc { font-size: 13px; line-height: 1.6; }
+
+/* ---------- ui-wow-layout.css ---------- */
+/* ==========================================================================
+   一眼惊艳 · 布局与控件重构演示（叠加在 ui-style-proposal.css 之上）
+   ========================================================================== */
+
+/* 品牌字标：衬线刊头 + 小字副标，确定「写作工具」的身份 */
+body.ui-prop-sujian .brand {
+  font-family: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  font-size: 17px; font-weight: 600; letter-spacing: .08em;
+  gap: 8px;
+}
+body.ui-prop-sujian .brand .logo { width: 22px; height: 22px; opacity: .9; }
+body.ui-prop-sujian .brand span { letter-spacing: .08em; }
+body.ui-prop-sujian .brand::after {
+  content: "MARKDOWN STUDIO";
+  font-family: var(--font-ui); font-size: 9px; font-weight: 600;
+  letter-spacing: .16em; color: var(--text-faint);
+  padding-left: 10px; margin-left: 2px;
+  border-left: 1px solid var(--paper-line);
+  transform: translateY(1px);
+}
+body.ui-prop-sujian .titlebar { height: 46px; padding: 0 14px 0 18px; gap: 14px; }
+
+/* 工具栏：52px、两组高频 + 两个文字下拉 + 唯一墨绿发布按钮 */
+body.ui-prop-sujian .toolbar {
+  height: 52px; padding: 0 18px;
+  border-bottom: 1px solid var(--paper-line);
+  gap: 4px;
+}
+body.ui-prop-sujian .tool-group { gap: 2px; }
+body.ui-prop-sujian .toolbar .sep { height: 18px; margin: 0 6px; }
+body.ui-prop-sujian .tool-btn { width: 32px; height: 32px; }
+body.ui-prop-sujian .icon { stroke-width: 1.5; }
+body.ui-prop-sujian .toolbar .icon { width: 17px; height: 17px; }
+body.ui-prop-sujian .tool-btn:hover,
+body.ui-prop-sujian .icon-btn:hover,
+body.ui-prop-sujian .mini-btn:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+
+/* 文字下拉：插入 / 格式，与菜单同一字阶 */
+body.ui-prop-sujian .wow-dropdown { position: relative; }
+body.ui-prop-sujian .wow-drop-trigger {
+  height: 32px; padding: 0 11px;
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid transparent; border-radius: 4px;
+  background: transparent; color: var(--text-soft);
+  font: 500 12.5px/1.5 var(--font-ui);
+}
+body.ui-prop-sujian .wow-drop-trigger:hover,
+body.ui-prop-sujian .wow-dropdown.open .wow-drop-trigger {
+  border-color: var(--paper-line); background: var(--modal-bg); color: var(--text);
+}
+body.ui-prop-sujian .wow-drop-trigger .caret { width: 12px; height: 12px; opacity: .7; }
+body.ui-prop-sujian .wow-drop-menu {
+  display: none; position: absolute; top: calc(100% + 6px); left: 0;
+  min-width: 210px; padding: 8px;
+  background: var(--menu-bg); border: 1px solid var(--paper-line);
+  border-radius: 4px; box-shadow: var(--shadow-pop); z-index: 240;
+}
+body.ui-prop-sujian .wow-dropdown.open .wow-drop-menu { display: block; }
+body.ui-prop-sujian .wow-drop-menu .tool-btn,
+body.ui-prop-sujian .wow-drop-menu .color-picker,
+body.ui-prop-sujian .wow-drop-menu .custom-select,
+body.ui-prop-sujian .wow-drop-menu .table-picker,
+body.ui-prop-sujian .wow-drop-menu .align-picker {
+  width: 100%; height: 34px;
+  display: flex; align-items: center; justify-content: flex-start;
+}
+body.ui-prop-sujian .wow-drop-menu .tool-btn {
+  padding: 0 10px; gap: 10px; border-radius: 4px;
+  font: 500 13px/1.5 var(--font-ui); color: var(--text-soft);
+}
+body.ui-prop-sujian .wow-drop-menu .tool-btn::after {
+  content: attr(data-label); font-size: 13px;
+}
+body.ui-prop-sujian .wow-drop-menu .tool-btn:hover { background: var(--accent-soft); }
+body.ui-prop-sujian .wow-drop-menu .custom-select-trigger {
+  width: 100%; height: 34px; border-color: var(--paper-line); box-shadow: none;
+}
+body.ui-prop-sujian .wow-drop-menu .sep { display: none; }
+body.ui-prop-sujian .wow-drop-menu .custom-select-menu { left: 100%; top: 0; }
+body.ui-prop-sujian .wow-row {
+  display: flex; align-items: center; height: 34px; padding: 0 8px;
+  border-radius: 4px;
+}
+body.ui-prop-sujian .wow-row:hover { background: var(--accent-soft); }
+body.ui-prop-sujian .wow-row .custom-select,
+body.ui-prop-sujian .wow-row .color-picker,
+body.ui-prop-sujian .wow-row .table-picker,
+body.ui-prop-sujian .wow-row .align-picker { flex: none; width: auto; height: 30px; }
+body.ui-prop-sujian .wow-row .custom-select-trigger {
+  height: 30px; min-width: 30px; padding: 0 6px;
+}
+body.ui-prop-sujian .wow-item-label {
+  font: 500 13px/1.5 var(--font-ui); color: var(--text-soft);
+  margin-left: 10px; white-space: nowrap;
+}
+body.ui-prop-sujian .wow-drop-menu .color-picker,
+body.ui-prop-sujian .wow-drop-menu .table-picker,
+body.ui-prop-sujian .wow-drop-menu .align-picker,
+body.ui-prop-sujian .wow-drop-menu .custom-select.compact { gap: 0; }
+
+/* 发布按钮：全界面唯一墨绿实心焦点，带文字 */
+body.ui-prop-sujian #btnPublishNow {
+  width: auto; height: 32px; padding: 0 14px; gap: 7px;
+  display: inline-flex; align-items: center;
+  background: #3f6b58; color: #fbfaf6;
+  border: 1px solid #3f6b58; border-radius: 4px;
+  font: 500 12.5px/1.5 var(--font-ui);
+  margin-right: 8px;
+}
+body.ui-prop-sujian.theme-dark #btnPublishNow {
+  background: #84ae98; border-color: #84ae98; color: #1b1d1a;
+}
+body.ui-prop-sujian #btnPublishNow::after { content: "发布"; }
+body.ui-prop-sujian #btnPublishNow .icon { width: 15px; height: 15px; }
+body.ui-prop-sujian .toolbar-tail { gap: 2px; }
+
+/* 主区：侧栏 264px、阅读区略宽，1px 细线拼接 */
+body.ui-prop-sujian .main,
+body.ui-prop-sujian.theme-dark .main {
+  --sidebar-w: 264px;
+  --editor-fr: 1fr;
+  --preview-fr: 1.12fr;
+}
+body.ui-prop-sujian .pane-head,
+body.ui-prop-sujian.theme-dark .pane-head {
+  height: 40px; padding: 0 14px;
+  font-size: 12.5px; font-weight: 500; line-height: 1.5;
+}
+body.ui-prop-sujian .sidebar-tab { font-size: 13px; font-weight: 500; padding: 8px 12px; }
+body.ui-prop-sujian .tree-node {
+  height: 34px; border-radius: 0; font-size: 13px; line-height: 34px;
+}
+body.ui-prop-sujian .tree-node:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+body.ui-prop-sujian .tree-node.active {
+  background: transparent; color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+body.ui-prop-sujian .tree-node .node-icon { opacity: .65; }
+body.ui-prop-sujian .outline-item { font-size: 13px; line-height: 1.6; }
+
+/* 标签栏：去白底卡片，激活只留 2px 底线 */
+body.ui-prop-sujian .tabbar { height: 40px; }
+body.ui-prop-sujian .tab {
+  height: 40px; padding: 0 12px; border-radius: 0;
+  font-size: 12.5px; font-weight: 500;
+}
+body.ui-prop-sujian .tab.active {
+  background: transparent; border: 0;
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text);
+}
+body.ui-prop-sujian .tab .icon { opacity: .55; }
+
+/* 状态栏：30px、三段信息 */
+body.ui-prop-sujian .statusbar {
+  height: 30px; padding: 0 16px;
+  font-size: 11.5px; font-weight: 400; line-height: 30px;
+  color: var(--text-faint);
+}
+body.ui-prop-sujian .statusbar > span + span,
+body.ui-prop-sujian .status-right > span + span {
+  padding-left: 14px; margin-left: 14px;
+  border-left: 1px solid var(--paper-line);
+}
+body.ui-prop-sujian .status-right > span + span { border-left: 0; margin-left: 0; padding-left: 0; }
+
+/* 纸页主角：比外壳亮半度，左右 1px 书脊线，静而不浮 */
+body.ui-prop-sujian #preview {
+  box-shadow: -1px 0 0 var(--paper-line), 1px 0 0 var(--paper-line);
+}
+body.ui-prop-sujian #previewBody { background: var(--paper-panel); }
+body.ui-prop-sujian.theme-dark #previewBody { background: var(--paper-panel); }
+body.ui-prop-sujian .rail-tick::before,
+body.ui-prop-sujian .rail-tick.level-1::before,
+body.ui-prop-sujian .rail-tick.level-4::before,
+body.ui-prop-sujian .rail-tick.level-5::before,
+body.ui-prop-sujian .rail-tick.level-6::before { background: var(--paper-line); }
+body.ui-prop-sujian .rail-tick.active::before,
+body.ui-prop-sujian .rail-tick:hover::before { background: var(--accent); }
+body.ui-prop-sujian .book-progress > i { background: var(--accent) !important; }
+body.ui-prop-sujian #statusMood { padding-left: 0; }
+
+/* ---------- ui-editorial.css ---------- */
+/* ==========================================================================
+   「书案 · Desk & Folio」概念演示样式
+   叠加在 ui-style-proposal.css + ui-wow-layout.css 之上
+   三层材质（案面 / 稿纸 / 墨）· 一条中缝 · 一枚朱印
+   仅演示外壳，15 组纸色与正文排版完全不动
+   ========================================================================== */
+
+body.ui-editorial {
+  /* 案面比稿纸沉半度，纯色无渐变 */
+  --paper: #eae8e0;
+  --paper-bar: #f3f1ea;
+  --paper-panel: #fbfaf5;
+  --paper-solid: #fdfcf8;
+  --paper-line: #d8d5ca;
+  --paper-line-soft: #e4e1d7;
+  --text: #22241f;
+  --text-soft: #5a5d54;
+  --text-faint: #898c82;
+  --accent: #3f6b58;
+  --accent-soft: rgba(63, 107, 88, .085);
+  --seal: #a8443a;                 /* 唯一点睛色：朱砂，仅印 / 发布 / 当前标签 */
+  --seal-soft: rgba(168, 68, 58, .09);
+  --md-syntax: #aba99f;            /* 语法符号：暖淡墨，去冷蓝灰 */
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "Source Han Serif SC", Georgia, serif;
+}
+body.ui-editorial.theme-dark {
+  --paper: #161815;
+  --paper-bar: #1b1d1a;
+  --paper-panel: #20221e;
+  --paper-solid: #232520;
+  --paper-line: #343831;
+  --paper-line-soft: #2c3029;
+  --text: #e6e4dc;
+  --text-soft: #a9aba1;
+  --text-faint: #787b71;
+  --accent: #84ae98;
+  --accent-soft: rgba(132, 174, 152, .12);
+  --seal: #c97b6c;
+  --seal-soft: rgba(201, 123, 108, .12);
+  --md-syntax: #6a6d64;
+}
+html:has(body.ui-editorial) { background: var(--paper); }
+
+/* ---------- 1. 刊头：一枚朱印 + 衬线字标 + 中央题签 ---------- */
+body.ui-editorial .titlebar {
+  height: 44px; padding: 0 14px 0 16px;
+  background: var(--paper-bar);
+  border-bottom: 1px solid var(--paper-line);
+  position: relative;
+}
+body.ui-editorial .brand {
+  font-family: var(--font-serif);
+  font-size: 16px; font-weight: 600; letter-spacing: .14em;
+  gap: 9px;
+}
+body.ui-editorial .brand .logo { display: none; }
+body.ui-editorial .brand::before {
+  content: "序";
+  width: 22px; height: 22px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--seal);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--seal) 25%, transparent);
+  color: var(--seal);
+  font: 600 12px/1 var(--font-serif);
+  letter-spacing: 0;
+}
+body.ui-editorial .brand::after {
+  content: "MARKDOWN STUDIO";
+  font-family: var(--font-ui); font-size: 9px; font-weight: 500;
+  letter-spacing: .18em; color: var(--text-faint);
+  padding-left: 11px; margin-left: 3px;
+  border-left: 1px solid var(--paper-line);
+  transform: translateY(1px);
+}
+body.ui-editorial .editorial-colophon {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px;
+  font: 400 11.5px/1 var(--font-serif);
+  color: var(--text-faint); letter-spacing: .05em;
+  white-space: nowrap; pointer-events: none;
+}
+body.ui-editorial .editorial-colophon i {
+  width: 4px; height: 4px; border-radius: 50%;
+  background: var(--seal); opacity: .85; font-style: normal;
+}
+body.ui-editorial .editorial-colophon em {
+  font-style: normal; font-family: var(--font-ui); font-size: 10.5px;
+  letter-spacing: .03em; opacity: .8;
+  padding-left: 8px; margin-left: 2px;
+  border-left: 1px solid var(--paper-line);
+}
+
+/* ---------- 2. 工具栏：工作台节奏，唯一朱砂发布 ---------- */
+body.ui-editorial .toolbar {
+  height: 46px; padding: 0 16px;
+  background: var(--paper-bar);
+  border-bottom: 1px solid var(--paper-line);
+  gap: 3px;
+}
+body.ui-editorial .tool-btn { width: 30px; height: 30px; border-radius: 3px; }
+body.ui-editorial .toolbar .icon { width: 16px; height: 16px; stroke-width: 1.5; }
+body.ui-editorial .tool-btn:hover,
+body.ui-editorial .icon-btn:hover,
+body.ui-editorial .mini-btn:hover {
+  background: color-mix(in srgb, var(--text) 4.5%, transparent);
+}
+body.ui-editorial .wow-drop-trigger {
+  height: 30px; padding: 0 10px; border-radius: 3px;
+  font: 500 12.5px/1.5 var(--font-ui);
+}
+body.ui-editorial .wow-drop-menu {
+  border-radius: 4px; padding: 6px;
+  box-shadow: 0 12px 28px rgba(28, 30, 26, .11), 0 1px 2px rgba(28, 30, 26, .05);
+}
+body.ui-editorial.theme-dark .wow-drop-menu {
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .5), 0 1px 2px rgba(0, 0, 0, .3);
+}
+body.ui-editorial #btnPublishNow {
+  height: 30px; padding: 0 14px; gap: 7px;
+  background: var(--seal); border-color: var(--seal);
+  color: #fdfaf6; border-radius: 3px;
+  font: 500 12px/1.5 var(--font-ui); letter-spacing: .06em;
+  margin-right: 4px;
+}
+body.ui-editorial.theme-dark #btnPublishNow { color: #1b1715; }
+body.ui-editorial #btnPublishNow:hover { filter: brightness(.94); }
+
+/* ---------- 3. 主区：案面承托两张稿纸 ---------- */
+body.ui-editorial .main {
+  --sidebar-w: 258px;
+  --editor-fr: 1fr;
+  --preview-fr: 1.12fr;
+  background: var(--paper);
+}
+body.ui-editorial .panel {
+  background: var(--paper-panel);
+}
+body.ui-editorial .sidebar {
+  background: var(--paper-panel);
+  border-right: 1px solid var(--paper-line);
+}
+body.ui-editorial .pane-head {
+  height: 38px; padding: 0 12px;
+  background: var(--paper-bar);
+  border-bottom: 1px solid var(--paper-line);
+  font: 500 12px/1.5 var(--font-ui);
+  color: var(--text-soft);
+}
+body.ui-editorial .sidebar-head { padding: 0 10px 0 14px; }
+body.ui-editorial .sidebar-tabs { display: flex; gap: 16px; }
+body.ui-editorial .sidebar-tab {
+  padding: 0 0 1px; height: 38px;
+  font: 500 13px/38px var(--font-serif);
+  letter-spacing: .06em;
+  color: var(--text-faint);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+body.ui-editorial .sidebar-tab.active {
+  color: var(--text); border-bottom-color: var(--seal);
+  background: transparent;
+}
+body.ui-editorial .sidebar-head-actions { gap: 1px; }
+body.ui-editorial .sidebar-head-actions .icon-btn { width: 26px; height: 26px; }
+body.ui-editorial .sidebar-head-actions .icon { width: 14px; height: 14px; }
+
+/* 目录树：裸线稿 + 2px 朱砂细线 + 衬线当前文档 */
+body.ui-editorial .tree-node {
+  height: 33px; font: 400 12.5px/33px var(--font-ui);
+  padding-left: 14px;
+}
+body.ui-editorial .tree-node.active {
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--seal);
+  font-weight: 500;
+}
+body.ui-editorial .tree-node .node-icon { opacity: .5; }
+body.ui-editorial .tree-node .caret { opacity: .55; }
+body.ui-editorial .tree-dir-name { font-weight: 500; letter-spacing: .02em; }
+
+/* 案头签：侧栏底部一行，填掉空旷感 */
+body.ui-editorial .sidebar { display: flex; flex-direction: column; }
+body.ui-editorial .tree { flex: 1 1 auto; min-height: 0; }
+body.ui-editorial .editorial-desk-tag {
+  flex: none; height: 34px; padding: 0 14px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-top: 1px solid var(--paper-line-soft);
+  background: var(--paper-bar);
+  font: 400 10.5px/1 var(--font-ui);
+  color: var(--text-faint); letter-spacing: .03em;
+}
+body.ui-editorial .editorial-desk-tag b {
+  font-weight: 500; color: var(--text-soft);
+  font-family: var(--font-serif); letter-spacing: .08em;
+}
+
+/* ---------- 4. 一条中缝：摊开的书页装订沟 ---------- */
+body.ui-editorial .splitter {
+  width: 10px; flex: none; cursor: col-resize;
+  background: var(--paper);
+  position: relative;
+  box-shadow: inset 1px 0 0 var(--paper-line-soft), inset -1px 0 0 var(--paper-line-soft);
+}
+body.ui-editorial .splitter::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%;
+  width: 1px; background: var(--paper-line);
+  transform: translateX(-.5px);
+}
+body.ui-editorial .splitter::after {
+  content: ""; position: absolute; top: 14px; bottom: 14px; left: 50%;
+  width: 4px; transform: translateX(-50%);
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--text) 3.5%, transparent),
+    transparent);
+  opacity: .9;
+}
+body.ui-editorial .splitter-grip { display: none; }
+body.ui-editorial .editorial-stitch {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  width: 4px; height: 4px; border-radius: 50%;
+  background: var(--text-faint); opacity: .65;
+  box-shadow: 0 0 0 1px var(--paper);
+}
+body.ui-editorial .editorial-stitch.top { top: 9px; }
+body.ui-editorial .editorial-stitch.bottom { bottom: 9px; }
+
+/* ---------- 5. 标签栏：书页题签 ---------- */
+body.ui-editorial .editor-pane-head { padding: 0; }
+body.ui-editorial .tabbar { height: 38px; }
+body.ui-editorial .tab {
+  height: 38px; padding: 0 14px; border-radius: 0;
+  font: 500 12.5px/38px var(--font-serif);
+  letter-spacing: .03em;
+  color: var(--text-faint);
+}
+body.ui-editorial .tab.active {
+  background: var(--paper-panel);
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--seal);
+}
+body.ui-editorial .tab .icon { opacity: .45; }
+body.ui-editorial .tab-dirty { background: var(--seal) !important; opacity: .8; }
+
+/* ---------- 6. 编辑区：稿纸的呼吸 + 校样感 ---------- */
+body.ui-editorial .editor-wrap {
+  background: var(--paper-panel);
+  padding-left: 0;
+}
+body.ui-editorial .gutter {
+  font: 400 10.5px/1.8 var(--font-ui);
+  color: var(--text-faint); opacity: .45;
+  border-right: 0; background: transparent;
+  padding-right: 4px;
+}
+body.ui-editorial .current-line,
+body.ui-editorial .cm-host .cm-activeLine,
+body.ui-editorial .cm-activeLine,
+body.ui-editorial .CodeMirror-activeline-background {
+  background: color-mix(in srgb, var(--text) 1.4%, transparent) !important;
+  box-shadow: none !important;
+  border-left: 0 !important;
+  border-radius: 0 !important;
+}
+body.ui-editorial .cm-editor {
+  font-family: var(--font-ui);
+  padding-left: 36px; padding-right: 36px;
+}
+
+/* ---------- 7. 预览区：成书纸页与天头栏外注记 ---------- */
+body.ui-editorial .preview-pane {
+  background: var(--paper);
+}
+body.ui-editorial #previewBody {
+  background: var(--paper-panel);
+  background-image: repeating-linear-gradient(0deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--text) 0.9%, transparent) 5px 6px);
+  box-shadow: inset 1px 0 0 var(--paper-line-soft), inset -1px 0 0 var(--paper-line-soft);
+}
+body.ui-editorial.theme-dark #previewBody {
+  background-color: var(--paper-panel);
+  background-image: repeating-linear-gradient(0deg,
+    transparent 0 5px,
+    color-mix(in srgb, #ffffff 1.2%, transparent) 5px 6px);
+}
+body.ui-editorial:not(.reading-night):not(.reading-classic) #preview {
+  background: transparent;
+}
+/* 夜读暖墨 / 经典排版：恢复阅读风格自带纸面，不套书案帘纹 */
+body.ui-editorial.reading-night #previewBody,
+body.ui-editorial.reading-classic #previewBody {
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+body.ui-editorial .preview-head-actions .mini-btn { height: 26px; }
+body.ui-editorial .preview-head-actions .icon { width: 14px; height: 14px; }
+body.ui-editorial .pane-width-select .custom-select-trigger {
+  height: 26px; font-size: 11.5px;
+}
+body.ui-editorial .book-progress > i { background: var(--seal) !important; }
+body.ui-editorial .rail-tick::before { background: var(--paper-line) !important; }
+body.ui-editorial .rail-tick.active::before,
+body.ui-editorial .rail-tick:hover::before { background: var(--seal) !important; }
+
+/* ---------- 8. 状态栏：版权页式三段 ---------- */
+body.ui-editorial .statusbar {
+  height: 30px; padding: 0 16px;
+  background: var(--paper-bar);
+  border-top: 1px solid var(--paper-line);
+  font: 400 11px/30px var(--font-ui);
+  letter-spacing: .02em;
+  color: var(--text-faint);
+}
+body.ui-editorial .statusbar .status-dot { display: none; }
+body.ui-editorial .statusbar > span + span,
+body.ui-editorial .statusbar .status-right > span + span {
+  border-left: 1px solid var(--paper-line-soft);
+  margin-left: 14px; padding-left: 14px;
+}
+body.ui-editorial .statusbar .status-right > span + span { margin-left: 0; padding-left: 0; border-left: 0; }
+
+/* ---------- 9. 细节：细滚动条、菜单、弹窗 ---------- */
+body.ui-editorial ::-webkit-scrollbar { width: 5px; height: 5px; }
+body.ui-editorial ::-webkit-scrollbar-track { background: transparent; }
+body.ui-editorial ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-faint) 35%, transparent);
+  border-radius: 3px;
+}
+body.ui-editorial .app-menu-panel,
+body.ui-editorial .modal {
+  border: 1px solid var(--paper-line);
+  border-radius: 6px;
+  box-shadow: 0 14px 36px rgba(28, 30, 26, .13);
+}
+body.ui-editorial.theme-dark .app-menu-panel,
+body.ui-editorial.theme-dark .modal {
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+}
+body.ui-editorial .app-menu-panel .menu-trigger.active,
+body.ui-editorial .app-menu-panel .menu-submenu.open > .submenu-trigger {
+  box-shadow: inset 2px 0 0 var(--seal);
+}
+body.ui-editorial .btn.primary,
+body.ui-editorial #settingsSaveBtn,
+body.ui-editorial #saveSettingsBtn {
+  background: var(--seal) !important;
+  border-color: var(--seal) !important;
+  color: #fdfaf6 !important;
+}
+body.ui-editorial.theme-dark .btn.primary,
+body.ui-editorial.theme-dark #settingsSaveBtn,
+body.ui-editorial.theme-dark #saveSettingsBtn { color: #1b1715 !important; }
+
+/* ---------- 10. 系统材质开启时仍守住书案实色细线 ---------- */
+body.ui-editorial.window-material { background: var(--desk) !important; }
+body.ui-editorial.window-material .titlebar,
+body.ui-editorial.window-material .toolbar,
+body.ui-editorial.window-material .statusbar,
+body.ui-editorial.window-material .sidebar,
+body.ui-editorial.window-material .sidebar .pane-head,
+body.ui-editorial.window-material .main {
+  background: var(--paper-bar) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-color: var(--paper-line) !important;
+  box-shadow: none !important;
+}
+body.ui-editorial.window-material .titlebar,
+body.ui-editorial.window-material .toolbar { border-bottom: 1px solid var(--paper-line) !important; }
+body.ui-editorial.window-material .statusbar { border-top: 1px solid var(--paper-line) !important; }
+body.ui-editorial.window-material .sidebar { border-right: 1px solid var(--paper-line) !important; }
+
+/* ---------- ui-editorial-dialog.css ---------- */
+/* ==========================================================================
+   「书案」弹窗与设置面板演示样式
+   弹窗 = 案上一张笺纸（Sheet） · 设置 = 书籍装帧台（Binding Desk）
+   叠加在 ui-style-proposal.css + ui-wow-layout.css + ui-editorial.css 之上
+   ========================================================================== */
+
+/* ---------- 1. 遮罩与笺纸本体 ---------- */
+body.ui-editorial .modal-backdrop {
+  background: rgba(24, 26, 22, .34);
+  backdrop-filter: none;
+}
+body.ui-editorial .modal {
+  border: 1px solid var(--paper-line);
+  border-top: 2px solid var(--seal);   /* 信笺抬头线 */
+  border-radius: 4px;
+  background: var(--paper-solid);
+  box-shadow: 0 18px 46px rgba(28, 30, 26, .14), 0 1px 2px rgba(28, 30, 26, .06);
+  color: var(--text);
+  padding: 28px 30px 24px;
+}
+body.ui-editorial.theme-dark .modal {
+  box-shadow: 0 20px 52px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .3);
+}
+body.ui-editorial .modal.modal-sm { width: 480px; padding: 26px 28px 22px; }
+body.ui-editorial .modal.modal-wide { width: 860px; }
+
+/* ---------- 2. 弹窗抬头：裸线稿 + 衬线题名 + 短朱砂线 ---------- */
+body.ui-editorial .modal-head {
+  display: block; min-height: 0;
+  padding: 0 0 18px; margin-bottom: 20px;
+  border-bottom: 1px solid var(--paper-line-soft);
+  position: relative;
+}
+body.ui-editorial .modal-head::after {
+  content: ""; position: absolute; left: 0; bottom: -1px;
+  width: 28px; height: 2px; background: var(--seal);
+}
+/* 保留历史修复：图标绝对定位在右上，标题与表单同一左基线；只去底框 */
+body.ui-editorial .modal-icon {
+  position: absolute; top: 0; right: 0;
+  width: 20px; height: 20px;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent !important; color: var(--seal) !important;
+  border: 0; border-radius: 0; opacity: .85;
+}
+body.ui-editorial .modal-icon .icon { width: 18px; height: 18px; stroke-width: 1.5; }
+body.ui-editorial .modal-head h2 {
+  font: 600 18px/1.4 var(--font-serif);
+  letter-spacing: .05em; margin: 0 0 4px; color: var(--text);
+}
+body.ui-editorial .modal-head .desc {
+  font: 400 12.5px/1.65 var(--font-ui);
+  color: var(--text-faint); margin: 0;
+}
+
+/* ---------- 3. 表单控件与操作栏 ---------- */
+body.ui-editorial .modal input[type="text"],
+body.ui-editorial .modal input[type="number"],
+body.ui-editorial .modal select,
+body.ui-editorial .modal textarea {
+  height: 34px; padding: 0 11px;
+  border: 1px solid var(--paper-line); border-radius: 3px;
+  background: var(--paper-panel); color: var(--text);
+  font: 400 13px/1.5 var(--font-ui);
+  box-shadow: none;
+}
+body.ui-editorial .modal input:focus,
+body.ui-editorial .modal select:focus,
+body.ui-editorial .modal textarea:focus {
+  outline: 0; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft);
+}
+body.ui-editorial .field-label,
+body.ui-editorial .form-label { font-size: 12px; font-weight: 500; color: var(--text-soft); }
+
+body.ui-editorial .modal-actions {
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  padding: 18px 0 0; margin-top: 20px;
+  border-top: 1px solid var(--paper-line-soft);
+}
+body.ui-editorial .modal-actions .btn {
+  height: 34px; padding: 0 16px; border-radius: 3px;
+  font: 500 12.5px/1.5 var(--font-ui);
+  border: 1px solid var(--paper-line); background: transparent; color: var(--text-soft);
+  box-shadow: none;
+}
+body.ui-editorial .modal-actions .btn:hover {
+  border-color: var(--text-faint); color: var(--text); background: var(--paper-panel);
+}
+body.ui-editorial .modal-actions .btn.primary {
+  background: var(--seal) !important; border-color: var(--seal) !important;
+  color: #fdfaf6 !important; letter-spacing: .04em;
+}
+body.ui-editorial.theme-dark .modal-actions .btn.primary { color: #1b1715 !important; }
+body.ui-editorial .modal-actions .btn.primary:hover { filter: brightness(.94); }
+
+/* 通用列表 / 报告条：细线语义，不用色块 */
+body.ui-editorial .history-item,
+body.ui-editorial .publish-item,
+body.ui-editorial .report-item,
+body.ui-editorial .template-card {
+  border: 1px solid var(--paper-line-soft); border-radius: 3px;
+  background: var(--paper-panel);
+}
+body.ui-editorial .report-item {
+  border: 0; border-bottom: 1px solid var(--paper-line-soft);
+  border-radius: 0; background: transparent; padding: 12px 4px;
+  grid-template-columns: 48px minmax(0, 1fr);
+}
+body.ui-editorial .report-level {
+  background: transparent !important; border-radius: 0;
+  font: 500 11px/1.6 var(--font-ui);
+  border-left: 2px solid var(--accent); padding-left: 7px;
+}
+body.ui-editorial .report-level.error { color: var(--seal); border-left-color: var(--seal); }
+body.ui-editorial .report-level.warning { color: var(--text-soft); border-left-color: var(--text-faint); }
+body.ui-editorial .report-title { font-weight: 500; }
+body.ui-editorial .history-item:hover,
+body.ui-editorial .publish-item:hover,
+body.ui-editorial .template-card:hover { border-color: var(--paper-line); }
+
+/* ---------- 4. 设置面板 = 装帧台 ---------- */
+body.ui-editorial #settingsModal .modal.modal-settings {
+  width: 1020px; max-width: calc(100vw - 80px); height: 690px;
+  padding: 0; border-radius: 4px;
+  display: grid; grid-template-columns: 208px 1fr; grid-template-rows: 1fr auto;
+  overflow: hidden;
+}
+body.ui-editorial #settingsModal .settings-close {
+  top: 14px; right: 16px; width: 28px; height: 28px; border-radius: 3px;
+  color: var(--text-faint);
+}
+body.ui-editorial #settingsModal .settings-close:hover { background: var(--paper-line-soft); color: var(--text); }
+
+/* 左：书脊目录 */
+body.ui-editorial .settings-nav {
+  padding: 20px 12px 16px;
+  background: var(--paper-bar);
+  border-right: 1px solid var(--paper-line);
+  gap: 3px;
+}
+body.ui-editorial .settings-search {
+  height: 33px; padding: 0 10px; margin-bottom: 12px;
+  border: 1px solid var(--paper-line); border-radius: 3px;
+  background: var(--paper-panel);
+  box-shadow: none;
+}
+body.ui-editorial .settings-search:focus-within { border-color: var(--accent); box-shadow: none; }
+body.ui-editorial .settings-search input { font-size: 12px; }
+body.ui-editorial .settings-nav-label {
+  font: 500 10.5px/1.4 var(--font-serif);
+  letter-spacing: .2em; color: var(--text-faint);
+  padding: 6px 10px 10px;
+}
+body.ui-editorial .settings-nav-item {
+  height: 38px; padding: 0 12px; border-radius: 0;
+  font: 500 13.5px/1.5 var(--font-serif); letter-spacing: .05em;
+  color: var(--text-soft); counter-increment: nav;
+}
+body.ui-editorial .settings-nav { counter-reset: nav; }
+body.ui-editorial .settings-nav-item .icon { display: none; }
+body.ui-editorial .settings-nav-item::before {
+  content: "0" counter(nav);
+  font: 400 10px/1 var(--font-ui); letter-spacing: .04em;
+  color: var(--text-faint); margin-right: 12px; width: 16px;
+}
+body.ui-editorial .settings-nav-item:hover { background: color-mix(in srgb, var(--text) 3.5%, transparent); color: var(--text); }
+body.ui-editorial .settings-nav-item.active {
+  background: var(--seal-soft); color: var(--text);
+  box-shadow: inset 2px 0 0 var(--seal);
+}
+body.ui-editorial .settings-nav-item.active::before { color: var(--seal); }
+body.ui-editorial .settings-nav-foot {
+  margin-top: auto; padding: 14px 10px 0;
+  border-top: 1px solid var(--paper-line);
+  font: 400 10.5px/1.7 var(--font-ui);
+  color: var(--text-faint); letter-spacing: .02em;
+}
+body.ui-editorial .settings-nav-foot b {
+  display: block; font: 600 12px/1.6 var(--font-serif);
+  letter-spacing: .08em; color: var(--text-soft); margin-bottom: 2px;
+}
+
+/* 右：对开页 */
+body.ui-editorial .settings-content {
+  padding: 30px 34px 26px;
+  background: var(--paper-solid);
+}
+body.ui-editorial .editorial-page-head {
+  padding: 0 0 20px; margin-bottom: 22px;
+  border-bottom: 1px solid var(--paper-line-soft);
+  position: relative;
+}
+body.ui-editorial .editorial-page-head::after {
+  content: ""; position: absolute; left: 0; bottom: -1px;
+  width: 28px; height: 2px; background: var(--seal);
+}
+body.ui-editorial .editorial-page-head h2 {
+  font: 600 22px/1.35 var(--font-serif); letter-spacing: .06em;
+  margin: 0 0 5px; color: var(--text);
+}
+body.ui-editorial .editorial-page-head p {
+  font: 400 12px/1.6 var(--font-ui); color: var(--text-faint);
+  letter-spacing: .02em; margin: 0;
+}
+body.ui-editorial .settings-group-title {
+  font: 600 11px/1.4 var(--font-ui);
+  letter-spacing: .12em; color: var(--text-faint);
+  margin: 0 0 12px;
+}
+body.ui-editorial .settings-group-title:not(:first-child) { margin-top: 26px; }
+body.ui-editorial .settings-card {
+  background: transparent; border: 1px solid var(--paper-line-soft);
+  border-radius: 4px; padding: 2px 20px; box-shadow: none;
+}
+body.ui-editorial .setting-row {
+  min-height: 62px; padding: 13px 0;
+  border-bottom: 1px solid var(--paper-line-soft);
+}
+body.ui-editorial .setting-row:last-child { border-bottom: 0; }
+body.ui-editorial .setting-label {
+  font: 500 13px/1.5 var(--font-ui); color: var(--text);
+}
+body.ui-editorial .setting-desc {
+  font: 400 11.5px/1.6 var(--font-ui); color: var(--text-faint);
+  margin-top: 2px;
+}
+body.ui-editorial .settings-content select,
+body.ui-editorial .settings-content input[type="number"] {
+  height: 34px; border: 1px solid var(--paper-line); border-radius: 3px;
+  background: var(--paper-panel); color: var(--text);
+  font: 400 12.5px/1.5 var(--font-ui); box-shadow: none;
+}
+body.ui-editorial .custom-select-trigger {
+  height: 34px; border: 1px solid var(--paper-line); border-radius: 3px;
+  box-shadow: none; background: var(--paper-panel);
+  font: 500 12.5px/1.5 var(--font-ui);
+}
+body.ui-editorial .settings-warn,
+body.ui-editorial .settings-tip {
+  border: 1px solid var(--paper-line-soft);
+  border-left: 2px solid var(--accent);
+  background: var(--paper-panel);
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+/* 底部：版权页式操作条 */
+body.ui-editorial .settings-footer {
+  grid-column: 2; grid-row: 2;
+  padding: 13px 34px;
+  background: var(--paper-bar);
+  border-top: 1px solid var(--paper-line);
+  display: flex; align-items: center; justify-content: space-between;
+}
+body.ui-editorial .settings-ws-hint {
+  font: 400 11px/1.5 var(--font-ui); color: var(--text-faint); letter-spacing: .02em;
+}
+body.ui-editorial .settings-footer .modal-actions {
+  padding: 0; margin: 0; border: 0;
+}
+body.ui-editorial .settings-footer .btn {
+  height: 32px; padding: 0 15px;
+}
+body.ui-editorial #btnSettingsSave { letter-spacing: .05em; }
+
+/* ---------- 5. 纸色卡 = 纸样册 ---------- */
+body.ui-editorial .paper-picker { gap: 12px; }
+body.ui-editorial .paper-chip {
+  padding: 10px; border-radius: 4px;
+  border: 1px solid var(--paper-line);
+  background: var(--paper-panel);
+  box-shadow: none;
+}
+body.ui-editorial .paper-chip:hover { border-color: var(--text-faint); box-shadow: none; }
+body.ui-editorial .paper-chip.selected {
+  padding: 10px; border: 1px solid var(--seal);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--seal) 25%, transparent);
+}
+body.ui-editorial .paper-chip-head {
+  margin-bottom: 8px; align-items: baseline; gap: 8px;
+}
+body.ui-editorial .paper-chip-head b {
+  font: 600 12.5px/1.4 var(--font-serif);
+  letter-spacing: .04em; color: var(--text);
+}
+body.ui-editorial .paper-chip-head em {
+  font: 400 10px/1.4 var(--font-ui);
+  padding: 0; border-radius: 0; background: transparent !important;
+  color: var(--text-faint); border-bottom: 1px solid var(--paper-line);
+}
+body.ui-editorial .paper-chip-current {
+  margin-left: auto; padding: 2px 6px; border-radius: 2px;
+  background: var(--seal) !important; color: #fdfaf6 !important;
+  font: 500 10px/1.4 var(--font-serif); letter-spacing: .08em;
+}
+body.ui-editorial .paper-chip-pair {
+  gap: 0; border: 1px solid var(--paper-line-soft); border-radius: 2px; overflow: hidden;
+}
+body.ui-editorial .paper-tile {
+  min-height: 74px; padding: 10px 12px; border-radius: 0;
+  border: 0; position: relative;
+  background-color: var(--tile);
+  background-image: repeating-linear-gradient(0deg,
+    transparent 0 5px, rgba(0, 0, 0, .014) 5px 6px);
+}
+body.ui-editorial .paper-tile.light + .paper-tile.dark {
+  box-shadow: inset 1px 0 0 rgba(120, 116, 104, .28);  /* 对折中缝 */
+}
+body.ui-editorial .paper-tile b {
+  font: 600 23px/1.1 var(--font-serif); letter-spacing: .02em;
+}
+body.ui-editorial .paper-tile i {
+  font: 400 10px/1.5 var(--font-ui); margin-top: 8px; opacity: .72;
+}
+body.ui-editorial .paper-tile small {
+  font: 400 9.5px/1.4 var(--font-mono); opacity: .68;
+}
+body.ui-editorial .paper-chip-desc {
+  font: 400 10.5px/1.5 var(--font-ui);
+  color: var(--text-faint); margin-top: 8px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body.ui-editorial .paper-chip-desc b { color: var(--text-soft); font-weight: 500; }
+
+/* ---------- 6. 快速打开 / 命令面板 = 索引 ---------- */
+body.ui-editorial .quick-open-modal {
+  padding: 0; border-radius: 4px; overflow: hidden;
+}
+body.ui-editorial .quick-open-modal .quick-input-wrap,
+body.ui-editorial .quick-open-modal .quick-search {
+  border-bottom: 1px solid var(--paper-line);
+  background: var(--paper-solid);
+}
+body.ui-editorial .quick-open-modal input {
+  border: 0 !important; background: transparent !important;
+  font: 400 14px/1.5 var(--font-serif) !important;
+}
+body.ui-editorial .quick-open-modal .quick-list {
+  background: var(--paper-panel);
+}
+
+/* ---------- ui-editorial-complete.css ---------- */
+/* ==========================================================================
+   「书案」全界面补齐：弹窗之外的所有角落
+   叠加在 ui-style-proposal.css + ui-wow-layout.css + ui-editorial.css + ui-editorial-dialog.css 之上
+   覆盖：右键菜单 / 菜单下拉 / 搜索 / 大纲 / Toast / 日志抽屉 / 专注条 / 图片预览 /
+         空态 / 开关 / 表单 / 弹出层 / 命令面板 / 状态栏情绪菜单
+   ========================================================================== */
+
+/* ---------- 1. 通用浮层：一律案上笺纸，1px 细线 + 单层轻投影 ---------- */
+body.ui-editorial .dropdown,
+body.ui-editorial .custom-select-menu,
+body.ui-editorial .color-popover,
+body.ui-editorial .table-grid-popover,
+body.ui-editorial .align-popover,
+body.ui-editorial .toolbar-overflow-menu,
+body.ui-editorial .status-mood-menu,
+body.ui-editorial .context-menu,
+body.ui-editorial .font-dropdown-menu,
+body.ui-editorial .app-menu-panel {
+  background: var(--paper-solid);
+  border: 1px solid var(--paper-line);
+  border-radius: 4px;
+  box-shadow: 0 12px 28px rgba(28, 30, 26, .11), 0 1px 2px rgba(28, 30, 26, .05);
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  color: var(--text);
+}
+body.ui-editorial.theme-dark .dropdown,
+body.ui-editorial.theme-dark .custom-select-menu,
+body.ui-editorial.theme-dark .color-popover,
+body.ui-editorial.theme-dark .table-grid-popover,
+body.ui-editorial.theme-dark .align-popover,
+body.ui-editorial.theme-dark .toolbar-overflow-menu,
+body.ui-editorial.theme-dark .status-mood-menu,
+body.ui-editorial.theme-dark .context-menu,
+body.ui-editorial.theme-dark .font-dropdown-menu,
+body.ui-editorial.theme-dark .app-menu-panel {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .5), 0 1px 2px rgba(0, 0, 0, .3);
+}
+body.ui-editorial .dropdown button,
+body.ui-editorial .custom-select-menu button,
+body.ui-editorial .context-item,
+body.ui-editorial .toolbar-overflow-menu button,
+body.ui-editorial .font-dropdown-menu .fd-option {
+  min-height: 34px; padding: 7px 12px;
+  border-radius: 3px;
+  font: 500 13px/1.5 var(--font-ui);
+  color: var(--text-soft);
+  background: transparent;
+}
+body.ui-editorial .dropdown button:hover,
+body.ui-editorial .dropdown button.active,
+body.ui-editorial .custom-select-menu button:hover,
+body.ui-editorial .custom-select-menu button.selected,
+body.ui-editorial .toolbar-overflow-menu button:hover,
+body.ui-editorial .font-dropdown-menu .fd-option:hover {
+  background: var(--seal-soft);
+  color: var(--text);
+  box-shadow: inset 2px 0 0 var(--seal);
+}
+body.ui-editorial .dropdown .divider,
+body.ui-editorial .custom-select-divider,
+body.ui-editorial .context-divider,
+body.ui-editorial .fd-group-sep {
+  height: 1px; margin: 6px 10px;
+  background: var(--paper-line-soft);
+}
+body.ui-editorial .dropdown-group-title,
+body.ui-editorial .fd-group-title {
+  font: 600 11px/1.4 var(--font-ui);
+  letter-spacing: .1em; color: var(--text-faint);
+  padding: 10px 12px 5px;
+}
+body.ui-editorial .dropdown .vp-tag,
+body.ui-editorial .app-menu-panel .dropdown .vp-tag {
+  font: 500 9.5px/1.4 var(--font-ui);
+  letter-spacing: .06em;
+  border: 1px solid var(--paper-line);
+  border-radius: 2px;
+  background: transparent; color: var(--text-faint);
+}
+body.ui-editorial .dropdown .menu-hint,
+body.ui-editorial .app-menu-foot .menu-hint {
+  font: 400 11px/1.4 var(--font-ui); color: var(--text-faint);
+}
+body.ui-editorial .app-menu-search input,
+body.ui-editorial .settings-search input,
+body.ui-editorial .search-box input,
+body.ui-editorial .quick-open-input-wrap input {
+  font: 400 13px/1.5 var(--font-ui);
+  color: var(--text);
+}
+body.ui-editorial .app-menu-panel .menu-trigger,
+body.ui-editorial .app-menu-foot button {
+  font: 500 14px/36px var(--font-ui);
+  color: var(--text);
+}
+body.ui-editorial .app-menu-panel .menu-trigger:hover,
+body.ui-editorial .app-menu-panel .menu-group.open > .menu-trigger,
+body.ui-editorial .app-menu-panel .menu-submenu.open > .submenu-trigger,
+body.ui-editorial .app-menu-foot button:hover {
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--seal);
+}
+
+/* ---------- 2. 右键菜单：裸线稿 + 朱砂细线选中 ---------- */
+body.ui-editorial .context-menu { padding: 6px; min-width: 214px; }
+body.ui-editorial .context-item {
+  height: 34px; gap: 10px; border-radius: 3px;
+  font: 500 13px/1.5 var(--font-ui);
+  color: var(--text-soft);
+}
+body.ui-editorial .context-item .icon {
+  width: 15px; height: 15px; stroke-width: 1.5;
+  color: var(--text-faint);
+}
+body.ui-editorial .context-item:hover {
+  background: var(--seal-soft); color: var(--text);
+  box-shadow: inset 2px 0 0 var(--seal);
+}
+body.ui-editorial .context-item:hover .icon { color: var(--seal); }
+body.ui-editorial .context-item.danger,
+body.ui-editorial .context-item.danger .icon { color: var(--seal); }
+body.ui-editorial .context-item.danger:hover { background: var(--seal-soft); color: var(--seal); }
+
+/* ---------- 3. 侧栏：搜索面板 / 大纲 / 目录树空态 ---------- */
+body.ui-editorial .search-panel { padding: 12px 12px 10px; }
+body.ui-editorial .search-box {
+  height: 34px; padding: 0 10px;
+  border: 1px solid var(--paper-line); border-radius: 3px;
+  background: var(--paper-panel);
+  box-shadow: none;
+}
+body.ui-editorial .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+body.ui-editorial .search-box > .icon { width: 14px; height: 14px; color: var(--text-faint); }
+body.ui-editorial .search-box-close { border-radius: 2px; color: var(--text-faint); }
+body.ui-editorial .search-options { padding: 10px 2px; gap: 12px; }
+body.ui-editorial .find-opt { font: 400 11.5px/1.5 var(--font-ui); color: var(--text-soft); }
+body.ui-editorial .search-replace-row input {
+  height: 32px; border: 1px solid var(--paper-line); border-radius: 3px;
+  background: var(--paper-panel); color: var(--text);
+  font: 400 12px/1.5 var(--font-ui);
+}
+body.ui-editorial .search-replace-row .mini-btn {
+  height: 32px; border: 1px solid var(--paper-line); border-radius: 3px;
+  background: transparent; color: var(--text-soft);
+  font: 500 12px/1.5 var(--font-ui);
+}
+body.ui-editorial .search-meta { font: 400 11px/1.5 var(--font-ui); color: var(--text-faint); }
+body.ui-editorial .search-group-head {
+  font: 600 11px/1.5 var(--font-ui); letter-spacing: .04em; color: var(--text-faint);
+}
+body.ui-editorial .search-result-item {
+  border-radius: 3px; color: var(--text-soft);
+}
+body.ui-editorial .search-result-item:hover,
+body.ui-editorial .search-result-item.active {
+  background: var(--seal-soft); box-shadow: inset 2px 0 0 var(--seal);
+}
+body.ui-editorial .search-highlight {
+  background: color-mix(in srgb, var(--seal) 16%, transparent);
+  color: var(--text); border-radius: 1px;
+}
+body.ui-editorial .outline-item {
+  height: 30px; padding: 0 10px;
+  border-radius: 3px;
+  font: 400 12.5px/30px var(--font-ui);
+  color: var(--text-soft);
+}
+body.ui-editorial .outline-item:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+body.ui-editorial .outline-item.active {
+  background: transparent; color: var(--text); font-weight: 500;
+  box-shadow: inset 2px 0 0 var(--seal);
+}
+body.ui-editorial .outline-item.level-1,
+body.ui-editorial .outline-item.level-2,
+body.ui-editorial .outline-item.level-3,
+body.ui-editorial .outline-item.level-4,
+body.ui-editorial .outline-item.level-5,
+body.ui-editorial .outline-item.level-6 { color: var(--text-soft); }
+body.ui-editorial .outline-item.level-1 { color: var(--text); font-weight: 500; }
+body.ui-editorial .outline-empty { font: 400 12px/1.9 var(--font-serif); color: var(--text-faint); }
+
+/* 空态：裸线稿 + 衬线短句 + 细线按钮 */
+body.ui-editorial .tree-empty { padding: 56px 22px; }
+body.ui-editorial .tree-empty strong {
+  font: 600 15px/1.5 var(--font-serif); letter-spacing: .06em;
+  color: var(--text); margin-top: 14px;
+}
+body.ui-editorial .tree-empty p { font: 400 11.5px/1.7 var(--font-ui); color: var(--text-faint); }
+body.ui-editorial .tree-empty .empty-icon-wrap .icon {
+  width: 28px; height: 28px; stroke-width: 1.2; color: var(--text-faint); opacity: .7;
+}
+body.ui-editorial .empty-action {
+  height: 32px; padding: 0 16px; margin-top: 14px;
+  border: 1px solid var(--paper-line); border-radius: 3px;
+  background: transparent; color: var(--text-soft);
+  font: 500 12px/1.5 var(--font-ui); letter-spacing: .04em;
+}
+body.ui-editorial .empty-action:hover {
+  border-color: var(--seal); color: var(--seal); background: var(--seal-soft);
+}
+body.ui-editorial .history-empty { font: 400 12px/1.9 var(--font-serif); color: var(--text-faint); }
+
+/* ---------- 4. Toast：笺纸条，语义只在左侧 2px 细线上 ---------- */
+body.ui-editorial .toast {
+  min-width: 240px; max-width: 430px;
+  padding: 11px 15px 11px 14px;
+  border: 1px solid var(--paper-line);
+  border-left: 2px solid var(--accent);
+  border-radius: 4px;
+  background: var(--paper-solid);
+  color: var(--text);
+  font: 400 12.5px/1.6 var(--font-ui);
+  box-shadow: 0 12px 28px rgba(28, 30, 26, .12), 0 1px 2px rgba(28, 30, 26, .05);
+}
+body.ui-editorial.theme-dark .toast {
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .5), 0 1px 2px rgba(0, 0, 0, .3);
+}
+body.ui-editorial .toast.success { background: var(--paper-solid); border-left-color: var(--accent); }
+body.ui-editorial .toast.error { background: var(--paper-solid); border-left-color: var(--seal); }
+body.ui-editorial .toast .toast-icon {
+  width: 18px; height: 18px; border-radius: 2px;
+  background: transparent; color: var(--accent);
+}
+body.ui-editorial .toast.error .toast-icon { color: var(--seal); }
+body.ui-editorial .toast .toast-icon .icon { stroke-width: 1.6; }
+body.ui-editorial .toast .toast-action {
+  margin-left: auto; padding: 3px 10px;
+  border: 1px solid var(--paper-line); border-radius: 3px;
+  background: transparent; color: var(--text-soft);
+  font: 500 11.5px/1.5 var(--font-ui);
+}
+body.ui-editorial .toast .toast-action:hover {
+  border-color: var(--seal); color: var(--seal); background: var(--seal-soft);
+}
+
+/* ---------- 5. 日志抽屉：案上一叠便笺 ---------- */
+body.ui-editorial .log-drawer {
+  right: 16px; bottom: 40px;
+  width: min(440px, calc(100vw - 32px)); max-height: 320px;
+  background: var(--paper-solid);
+  border: 1px solid var(--paper-line);
+  border-top: 2px solid var(--seal);
+  border-radius: 4px;
+  box-shadow: 0 14px 34px rgba(28, 30, 26, .13);
+}
+body.ui-editorial .log-head {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--paper-line-soft);
+  font: 600 12px/1.5 var(--font-serif);
+  letter-spacing: .06em; color: var(--text);
+}
+body.ui-editorial .log-head button {
+  border: 0; background: transparent; color: var(--text-faint);
+  font: 400 11.5px/1.5 var(--font-ui);
+}
+body.ui-editorial .log-head button:hover { color: var(--seal); }
+body.ui-editorial .log-list { font: 400 11.5px/1.7 var(--font-mono); color: var(--text-soft); }
+body.ui-editorial .log-item { border-bottom: 1px solid var(--paper-line-soft); }
+body.ui-editorial .log-time { color: var(--text-faint); }
+
+/* ---------- 6. 专注模式浮动条：纸签，不发光 ---------- */
+body.ui-editorial .focus-bar {
+  top: 12px; right: 16px; padding: 4px 5px;
+  border: 1px solid var(--paper-line); border-radius: 4px;
+  background: var(--paper-solid);
+  box-shadow: 0 8px 22px rgba(28, 30, 26, .1);
+}
+body.ui-editorial .focus-bar button {
+  height: 26px; padding: 0 10px; border-radius: 3px;
+  font: 500 11.5px/1.5 var(--font-ui);
+}
+body.ui-editorial .focus-bar button:hover { background: var(--paper-line-soft); color: var(--text); }
+body.ui-editorial .focus-bar button.active {
+  background: transparent; color: var(--text); box-shadow: inset 0 -2px 0 var(--seal);
+}
+body.ui-editorial .focus-bar-sep { background: var(--paper-line); }
+body.ui-editorial .focus-bar .focus-exit { color: var(--seal); }
+
+/* ---------- 7. 图片预览：深墨展台 + 纸面工具条 ---------- */
+body.ui-editorial .image-viewer-inner {
+  background: #191b17;
+  border: 1px solid var(--paper-line);
+  border-top: 2px solid var(--seal);
+  border-radius: 4px;
+}
+body.ui-editorial .image-viewer-bar {
+  padding: 10px 14px;
+  background: var(--paper-solid);
+  border-bottom: 1px solid var(--paper-line);
+}
+body.ui-editorial .image-viewer-name {
+  font: 600 13px/1.5 var(--font-serif); letter-spacing: .04em;
+}
+body.ui-editorial .iv-btn {
+  height: 30px; padding: 0 10px;
+  border: 1px solid var(--paper-line); border-radius: 3px;
+  background: transparent; color: var(--text-soft);
+  font: 500 11.5px/1.5 var(--font-ui);
+}
+body.ui-editorial .iv-btn:hover {
+  border-color: var(--seal); color: var(--seal); background: var(--seal-soft);
+}
+body.ui-editorial .image-viewer-stage { background: #191b17; }
+body.ui-editorial .image-viewer-stage img { border-radius: 2px; }
+
+/* ---------- 8. 开关 / 表单 / 提示条 ---------- */
+body.ui-editorial .switch-track { border-radius: 11px; }
+body.ui-editorial .switch-track::after { box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+body.ui-editorial .switch input:checked + .switch-track { background: var(--seal); }
+body.ui-editorial .warning-banner,
+body.ui-editorial .settings-warn,
+body.ui-editorial .settings-tip,
+body.ui-editorial .note,
+body.ui-editorial .note.warn {
+  border: 1px solid var(--paper-line-soft);
+  border-left: 2px solid var(--accent);
+  border-radius: 3px;
+  background: var(--paper-panel);
+  box-shadow: none;
+  color: var(--text-soft);
+  font: 400 11.5px/1.65 var(--font-ui);
+}
+body.ui-editorial .note.warn { border-left-color: var(--seal); }
+body.ui-editorial .note .icon,
+body.ui-editorial .note-label { color: var(--text-faint); }
+body.ui-editorial .note.warn .icon { color: var(--seal); }
+body.ui-editorial .field-label,
+body.ui-editorial .form-label,
+body.ui-editorial .form-field label {
+  font: 500 11.5px/1.5 var(--font-ui); color: var(--text-soft);
+}
+
+/* ---------- 9. 快速打开 / 命令面板 = 书页索引 ---------- */
+body.ui-editorial .quick-open-input-wrap,
+body.ui-editorial .quick-search {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--paper-line);
+  background: var(--paper-solid);
+}
+body.ui-editorial .quick-open-input-wrap input,
+body.ui-editorial .quick-search input {
+  border: 0 !important; background: transparent !important;
+  font: 400 15px/1.6 var(--font-serif) !important;
+  letter-spacing: .02em;
+  color: var(--text);
+}
+body.ui-editorial .quick-open-input-wrap kbd {
+  border: 1px solid var(--paper-line); border-radius: 2px;
+  background: var(--paper-panel); color: var(--text-faint);
+  font: 400 10px/1.4 var(--font-ui);
+}
+body.ui-editorial .quick-open-list { padding: 6px; background: var(--paper-panel); }
+body.ui-editorial .quick-open-item {
+  min-height: 36px; padding: 7px 12px; border-radius: 3px;
+  color: var(--text-soft);
+}
+body.ui-editorial .quick-open-item .icon { color: var(--text-faint); stroke-width: 1.5; }
+body.ui-editorial .quick-open-item .qo-name { font: 500 12.5px/1.5 var(--font-ui); }
+body.ui-editorial .quick-open-item .qo-path { font: 400 10.5px/1.5 var(--font-ui); }
+body.ui-editorial .quick-open-item.active {
+  background: var(--seal-soft);
+  box-shadow: inset 2px 0 0 var(--seal);
+  color: var(--text);
+}
+body.ui-editorial .quick-open-empty { font: 400 12px/1.9 var(--font-serif); }
+body.ui-editorial .quick-open-hint {
+  border-top: 1px solid var(--paper-line-soft);
+  background: var(--paper-solid);
+  font: 400 10.5px/1.5 var(--font-ui);
+}
+
+/* ---------- 10. 按钮与微交互：全站唯一朱砂主按钮，去浮起 ---------- */
+body.ui-editorial .btn {
+  border: 1px solid var(--paper-line); border-radius: 3px;
+  background: transparent; color: var(--text-soft);
+  box-shadow: none;
+  font: 500 12.5px/1.5 var(--font-ui);
+}
+body.ui-editorial .btn:hover { border-color: var(--text-faint); color: var(--text); }
+body.ui-editorial .btn.primary,
+body.ui-editorial .btn-primary,
+body.ui-editorial #btnSettingsSave,
+body.ui-editorial #btnPromptConfirm {
+  background: var(--seal) !important; border-color: var(--seal) !important;
+  color: #fdfaf6 !important;
+}
+body.ui-editorial.theme-dark .btn.primary,
+body.ui-editorial.theme-dark .btn-primary,
+body.ui-editorial.theme-dark #btnSettingsSave,
+body.ui-editorial.theme-dark #btnPromptConfirm { color: #1b1715 !important; }
+body.ui-editorial .tool-btn:hover,
+body.ui-editorial .icon-btn:hover,
+body.ui-editorial .mini-btn:hover { transform: none; }
+body.ui-editorial ::-webkit-scrollbar { width: 5px; height: 5px; }
+body.ui-editorial ::-webkit-scrollbar-track { background: transparent; }
+body.ui-editorial ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-faint) 32%, transparent);
+  border-radius: 3px;
+}
+body.ui-editorial.theme-dark ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-faint) 34%, transparent);
+}
+
+/* ---------- 11. 弹窗内部组件：筛选条 / 统计 / 发布摘要 / 体检 / 差异 ---------- */
+body.ui-editorial .report-filters { gap: 5px; padding: 0 0 12px; }
+body.ui-editorial .report-filter {
+  height: 28px; padding: 0 11px;
+  border: 1px solid var(--paper-line); border-radius: 3px;
+  background: transparent; color: var(--text-soft);
+  font: 500 11.5px/1.5 var(--font-ui);
+}
+body.ui-editorial .report-filter:hover { border-color: var(--text-faint); color: var(--text); }
+body.ui-editorial .report-filter.active {
+  border-color: var(--seal); color: var(--seal); background: var(--seal-soft);
+}
+body.ui-editorial .report-list,
+body.ui-editorial .stats-issues,
+body.ui-editorial .excluded-list,
+body.ui-editorial .history-list {
+  border: 1px solid var(--paper-line-soft); border-radius: 3px;
+  background: var(--paper-panel);
+}
+body.ui-editorial .history-item {
+  padding: 11px 14px; border-bottom: 1px solid var(--paper-line-soft);
+  font: 400 12.5px/1.5 var(--font-ui); color: var(--text-soft);
+}
+body.ui-editorial .history-item:last-child { border-bottom: 0; }
+body.ui-editorial .history-item.latest,
+body.ui-editorial .history-item.active {
+  background: var(--seal-soft); box-shadow: inset 2px 0 0 var(--seal);
+}
+body.ui-editorial .history-time {
+  font: 500 12px/1.5 var(--font-ui); color: var(--text); font-variant-numeric: tabular-nums;
+}
+body.ui-editorial .history-tag {
+  font: 500 10px/1.4 var(--font-ui); border-radius: 2px;
+  border: 1px solid var(--paper-line); background: transparent; color: var(--text-faint);
+}
+body.ui-editorial .history-meta { color: var(--text-faint); }
+body.ui-editorial .publish-summary { gap: 6px; margin-top: 14px; }
+body.ui-editorial .pub-stat {
+  padding: 4px 9px; border: 1px solid var(--paper-line-soft); border-radius: 3px;
+  background: var(--paper-panel); color: var(--text-soft);
+  font: 400 11.5px/1.5 var(--font-ui);
+}
+body.ui-editorial .pub-stat b { font: 600 12.5px/1.5 var(--font-ui); color: var(--text); }
+body.ui-editorial .pub-stat.warn { border-left: 2px solid var(--seal); color: var(--text); }
+body.ui-editorial .publish-toolbar {
+  padding: 10px 0; border-bottom: 1px solid var(--paper-line-soft);
+  font: 400 11.5px/1.5 var(--font-ui); color: var(--text-faint);
+}
+body.ui-editorial .pub-check-all { font: 500 12px/1.5 var(--font-ui); color: var(--text-soft); }
+body.ui-editorial .pub-batch-revert {
+  border: 1px solid var(--paper-line); border-radius: 3px;
+  background: transparent; color: var(--text-soft);
+  font: 400 11px/1.5 var(--font-ui);
+}
+body.ui-editorial .publish-list {
+  border: 1px solid var(--paper-line-soft); border-radius: 3px;
+  background: var(--paper-panel); margin-top: 10px; max-height: 40vh; overflow: auto;
+}
+body.ui-editorial .publish-item {
+  padding: 10px 14px; border-bottom: 1px solid var(--paper-line-soft);
+  font: 400 12.5px/1.5 var(--font-ui); color: var(--text-soft);
+}
+body.ui-editorial .publish-item:last-child { border-bottom: 0; }
+body.ui-editorial .publish-item em {
+  font: 400 10.5px/1.4 var(--font-ui); font-style: normal;
+  border: 1px solid var(--paper-line); border-radius: 2px; padding: 1px 6px; color: var(--text-faint);
+}
+body.ui-editorial .stat-card {
+  padding: 13px 14px; border: 1px solid var(--paper-line-soft); border-radius: 3px;
+  background: var(--paper-panel);
+}
+body.ui-editorial .stat-card b { display: block; font: 600 22px/1.2 var(--font-serif); color: var(--text); }
+body.ui-editorial .stat-card span { display: block; margin-top: 4px; font: 400 11px/1.5 var(--font-ui); color: var(--text-faint); }
+body.ui-editorial .stats-section-title {
+  font: 600 11px/1.4 var(--font-ui); letter-spacing: .1em;
+  color: var(--text-faint); margin: 2px 0 10px;
+}
+body.ui-editorial .stats-issue {
+  padding: 10px 13px; border-bottom: 1px solid var(--paper-line-soft);
+  font: 400 12px/1.6 var(--font-ui); color: var(--text-soft);
+}
+body.ui-editorial .stats-issue:last-child { border-bottom: 0; }
+body.ui-editorial .stats-issue .issue-line { color: var(--seal); font-weight: 500; }
+body.ui-editorial .template-item {
+  padding: 13px 15px; border: 1px solid var(--paper-line-soft); border-radius: 3px;
+  background: var(--paper-panel);
+}
+body.ui-editorial .template-item:hover,
+body.ui-editorial .template-item.active { border-color: var(--seal); }
+body.ui-editorial .template-item b { font: 600 13px/1.5 var(--font-serif); }
+body.ui-editorial .template-item span { font: 400 11.5px/1.5 var(--font-ui); color: var(--text-faint); }
+body.ui-editorial .diff-legend {
+  font: 400 11px/1.5 var(--font-ui); color: var(--text-faint);
+  padding-bottom: 10px; border-bottom: 1px solid var(--paper-line-soft);
+}
+body.ui-editorial .diff-body {
+  border: 1px solid var(--paper-line-soft); border-radius: 3px;
+  background: var(--paper-panel); font: 400 12px/1.8 var(--font-mono);
+}
+body.ui-editorial .diff-add { color: var(--accent); }
+body.ui-editorial .diff-del { color: var(--seal); }
+body.ui-editorial .move-current,
+body.ui-editorial .move-folder-list {
+  border: 1px solid var(--paper-line-soft); border-radius: 3px;
+  background: var(--paper-panel); font: 400 12px/1.5 var(--font-ui);
+}
+body.ui-editorial .update-content { font: 400 12.5px/1.7 var(--font-ui); color: var(--text-soft); }
+
+/* ---------- ui-roundness.css ---------- */
+/* ============================================================
+   「书案」圆角三档 + 图标零背景（演示样式，不改正式代码）
+   叠加在 ui-style-proposal / ui-wow-layout / ui-editorial*
+   之后加载。
+   ============================================================ */
+
+/* ---------- 1. 图标零背景：彻底剥掉所有图标容器底框 ---------- */
+/* 纯图标按钮：常态、hover、active、格式刷激活态一律透明底 */
+body.ui-editorial .tool-btn:not(.primary):not(.wow-drop-trigger),
+body.ui-editorial .icon-btn:not(.primary),
+body.ui-editorial .mini-btn:not(.primary),
+body.ui-editorial .pane-head .mini-btn,
+body.ui-editorial .pane-head .icon-btn,
+body.ui-editorial .pane-head .mini-btn.active,
+body.ui-editorial .pane-head .icon-btn.active,
+body.ui-editorial .mini-btn.icon-btn.active,
+body.ui-editorial .tool-btn.active,
+body.ui-editorial .tool-btn.format-painter-active,
+body.ui-editorial .mini-btn:hover,
+body.ui-editorial .icon-btn:hover,
+body.ui-editorial .tool-btn:not(.primary):hover {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  color: var(--text-soft) !important;
+}
+/* 选中态只用朱砂色表达：不加底框、不加下划线、不使用会沿圆角弯成弧线的 inset 阴影 */
+body.ui-editorial .pane-head .mini-btn.active,
+body.ui-editorial .pane-head .icon-btn.active,
+body.ui-editorial .mini-btn.icon-btn.active,
+body.ui-editorial .tool-btn.active,
+body.ui-editorial .tool-btn.format-painter-active {
+  color: var(--seal) !important;
+  box-shadow: none !important;
+}
+body.ui-editorial .pane-head .mini-btn:hover,
+body.ui-editorial .pane-head .icon-btn:hover,
+body.ui-editorial .mini-btn:hover,
+body.ui-editorial .icon-btn:hover,
+body.ui-editorial .tool-btn:not(.primary):hover {
+  color: var(--text) !important;
+}
+
+/* 空态、弹窗抬头图标：裸线稿 */
+body.ui-editorial .empty-icon-wrap,
+body.ui-editorial .modal-icon,
+body.ui-editorial .modal-icon.accent,
+body.ui-editorial .modal-icon.warn,
+body.ui-editorial .settings-nav-item .icon {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  color: var(--text-faint) !important;
+}
+
+/* 侧栏标签、文档标签、目录、大纲、设置导航：去色块，改细线 */
+body.ui-editorial .sidebar-tab,
+body.ui-editorial .sidebar-tab.active,
+body.ui-editorial .tab,
+body.ui-editorial .tab.active,
+body.ui-editorial .tree-node.active,
+body.ui-editorial .outline-item.active,
+body.ui-editorial .outline-item:hover,
+body.ui-editorial .settings-nav-item.active,
+body.ui-editorial .quick-open-item.active,
+body.ui-editorial .focus-bar button.active,
+body.ui-editorial .dropdown button[data-mood].active,
+body.ui-editorial .playground-tabs button.active,
+body.ui-editorial .playground-item.active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body.ui-editorial .sidebar-tab.active,
+body.ui-editorial .tab.active {
+  box-shadow: none !important;
+  color: var(--seal) !important;
+  font-weight: 600 !important;
+}
+body.ui-editorial .tree-node.active,
+body.ui-editorial .outline-item.active,
+body.ui-editorial .settings-nav-item.active,
+body.ui-editorial .quick-open-item.active {
+  box-shadow: inset 2px 0 0 var(--seal) !important;
+  color: var(--text) !important;
+}
+body.ui-editorial .focus-bar button.active,
+body.ui-editorial .dropdown button[data-mood].active,
+body.ui-editorial .playground-tabs button.active {
+  color: var(--seal) !important;
+  font-weight: 600 !important;
+}
+body.ui-editorial .report-filter.active {
+  background: transparent !important;
+  border-color: var(--seal) !important;
+  color: var(--seal) !important;
+}
+body.ui-editorial .paper-chip.selected {
+  box-shadow: inset 0 0 0 1.5px var(--seal) !important;
+}
+
+/* ---------- 2. 三档圆角令牌 ---------- */
+body.ui-round-4 {
+  --r-panel: 4px;
+  --r-control: 4px;
+  --r-card: 4px;
+  --r-modal: 6px;
+  --r-menu: 4px;
+  --r-note: 6px;
+}
+body.ui-round-8 {
+  --r-panel: 10px;
+  --r-control: 8px;
+  --r-card: 8px;
+  --r-modal: 12px;
+  --r-menu: 8px;
+  --r-note: 8px;
+}
+body.ui-round-12 {
+  --r-panel: 14px;
+  --r-control: 10px;
+  --r-card: 12px;
+  --r-modal: 16px;
+  --r-menu: 12px;
+  --r-note: 10px;
+}
+
+/* 面板 / 浮层 / 卡片 */
+body.ui-editorial[class*="ui-round-"] .modal,
+body.ui-editorial[class*="ui-round-"] .modal-backdrop .modal,
+body.ui-editorial[class*="ui-round-"] .app-menu-panel,
+body.ui-editorial[class*="ui-round-"] .context-menu,
+body.ui-editorial[class*="ui-round-"] .custom-select-menu,
+body.ui-editorial[class*="ui-round-"] .font-dropdown-menu,
+body.ui-editorial[class*="ui-round-"] .wow-drop-menu,
+body.ui-editorial[class*="ui-round-"] .dropdown,
+body.ui-editorial[class*="ui-round-"] .settings-search,
+body.ui-editorial[class*="ui-round-"] .settings-card,
+body.ui-editorial[class*="ui-round-"] .paper-chip,
+body.ui-editorial[class*="ui-round-"] .paper-tile,
+body.ui-editorial[class*="ui-round-"] .stat-card,
+body.ui-editorial[class*="ui-round-"] .template-item,
+body.ui-editorial[class*="ui-round-"] .publish-list,
+body.ui-editorial[class*="ui-round-"] .diff-body,
+body.ui-editorial[class*="ui-round-"] .move-current,
+body.ui-editorial[class*="ui-round-"] .move-folder-list,
+body.ui-editorial[class*="ui-round-"] .image-viewer,
+body.ui-editorial[class*="ui-round-"] .log-drawer,
+body.ui-editorial[class*="ui-round-"] .focus-bar,
+body.ui-editorial[class*="ui-round-"] .toast,
+body.ui-editorial[class*="ui-round-"] #toast {
+  border-radius: var(--r-modal) !important;
+}
+body.ui-editorial[class*="ui-round-"] .app-menu-panel,
+body.ui-editorial[class*="ui-round-"] .context-menu,
+body.ui-editorial[class*="ui-round-"] .custom-select-menu,
+body.ui-editorial[class*="ui-round-"] .font-dropdown-menu,
+body.ui-editorial[class*="ui-round-"] .wow-drop-menu,
+body.ui-editorial[class*="ui-round-"] .dropdown,
+body.ui-editorial[class*="ui-round-"] .log-drawer,
+body.ui-editorial[class*="ui-round-"] .focus-bar,
+body.ui-editorial[class*="ui-round-"] .toast,
+body.ui-editorial[class*="ui-round-"] #toast {
+  border-radius: var(--r-menu) !important;
+}
+body.ui-editorial[class*="ui-round-"] .settings-card,
+body.ui-editorial[class*="ui-round-"] .paper-chip,
+body.ui-editorial[class*="ui-round-"] .paper-tile,
+body.ui-editorial[class*="ui-round-"] .stat-card,
+body.ui-editorial[class*="ui-round-"] .template-item,
+body.ui-editorial[class*="ui-round-"] .publish-list,
+body.ui-editorial[class*="ui-round-"] .diff-body,
+body.ui-editorial[class*="ui-round-"] .settings-search {
+  border-radius: var(--r-card) !important;
+}
+
+/* 控件：输入框 / 下拉 / 按钮 / 导航项 */
+body.ui-editorial[class*="ui-round-"] .btn,
+body.ui-editorial[class*="ui-round-"] .tool-btn,
+body.ui-editorial[class*="ui-round-"] .icon-btn,
+body.ui-editorial[class*="ui-round-"] .mini-btn,
+body.ui-editorial[class*="ui-round-"] .wow-drop-trigger,
+body.ui-editorial[class*="ui-round-"] .custom-select-trigger,
+body.ui-editorial[class*="ui-round-"] .font-dropdown-trigger,
+body.ui-editorial[class*="ui-round-"] .pane-width-select .custom-select-trigger,
+body.ui-editorial[class*="ui-round-"] .setting-control select,
+body.ui-editorial[class*="ui-round-"] .setting-control input,
+body.ui-editorial[class*="ui-round-"] .setting-field input,
+body.ui-editorial[class*="ui-round-"] .empty-action,
+body.ui-editorial[class*="ui-round-"] .settings-nav-item,
+body.ui-editorial[class*="ui-round-"] .app-menu-trigger,
+body.ui-editorial[class*="ui-round-"] .pub-batch-revert,
+body.ui-editorial[class*="ui-round-"] .report-filter,
+body.ui-editorial[class*="ui-round-"] .search-input,
+body.ui-editorial[class*="ui-round-"] #menuSearch {
+  border-radius: var(--r-control) !important;
+}
+
+/* 提示条（设置内），预览正文提示块仍固定 6px 不动 */
+body.ui-editorial[class*="ui-round-"] .note,
+body.ui-editorial[class*="ui-round-"] .note.warn {
+  border-radius: var(--r-note) !important;
+}
+
+/* 绿柔主题：保留深墨绿文字与 HBuilderX 纸底语义，仅改变阅读墨色，不改书案材质 */
+body.ui-editorial.theme-sepia { --text: #2e3b32; --paper-solid: #faf6e6; }
+body.ui-editorial.theme-sepia #previewBody { background-color: #faf6e6; }

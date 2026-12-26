@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>知序</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="editorial.css" />
 </head>
-<body class="mode-split">
+<body class="mode-split ui-prop-sujian ui-prop-round4 ui-editorial ui-round-8">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <linearGradient id="g-folder-back" x1="0" y1="0" x2="0" y2="1">
@@ -381,177 +382,178 @@
         <button id="winMax" title="最大化"><svg class="icon"><use href="#i-max"></use></svg></button>
         <button id="winClose" class="close" title="关闭"><svg class="icon"><use href="#i-close"></use></svg></button>
       </div>
+      <div class="editorial-colophon" id="editorialColophon">知序：一支安静的笔 <i></i> <em>已保存</em></div>
     </header>
 
     <!-- 格式化工具栏：按 常用 / 语法 / 高级 分组，一次只显示一组 -->
     <div class="toolbar" id="toolbar">
-      <div class="tool-group tool-group-base">
-        <button class="tool-btn" data-cmd="new" title="新建文件"><svg class="icon"><use href="#i-plus"></use></svg></button>
-        <button class="tool-btn" data-cmd="undo" title="撤销 (Ctrl/Cmd+Z)"><svg class="icon"><use href="#i-undo"></use></svg></button>
-        <button class="tool-btn" data-cmd="redo" title="重做 (Ctrl/Cmd+Shift+Z)"><svg class="icon"><use href="#i-redo"></use></svg></button>
-        <button class="tool-btn tool-lowfreq" data-cmd="copy" title="复制选中内容"><svg class="icon"><use href="#i-copy"></use></svg></button>
-        <span class="sep"></span>
-        <div class="custom-select" id="styleSelect" data-value="p" title="段落样式">
-          <button type="button" class="custom-select-trigger">
-            <span class="custom-select-label">正文</span>
-            <svg class="icon caret"><use href="#i-chevron-down"></use></svg>
-          </button>
-          <div class="custom-select-menu">
-            <button type="button" data-value="p" class="selected"><span>正文</span><small>普通段落</small></button>
-            <button type="button" data-value="h1"><span>标题 1</span><small>一级标题</small></button>
-            <button type="button" data-value="h2"><span>标题 2</span><small>二级标题</small></button>
-            <button type="button" data-value="h3"><span>标题 3</span><small>三级标题</small></button>
-            <button type="button" data-value="h4"><span>标题 4</span><small>四级标题</small></button>
-            <button type="button" data-value="h5"><span>标题 5</span><small>五级标题</small></button>
-            <button type="button" data-value="h6"><span>标题 6</span><small>六级标题</small></button>
-            <div class="custom-select-divider"></div>
-            <button type="button" data-value="quote"><span>引用</span><small>引用块</small></button>
-            <button type="button" data-value="ul"><span>无序列表</span><small>项目符号</small></button>
-            <button type="button" data-value="ol"><span>有序列表</span><small>数字编号</small></button>
-            <button type="button" data-value="task"><span>任务列表</span><small>待办复选框</small></button>
-            <button type="button" data-value="codeblock"><span>代码块</span><small>多行代码</small></button>
+          <div class="tool-group tool-group-base">
+            <button class="tool-btn" data-cmd="new" title="新建文件"><svg class="icon"><use href="#i-plus"></use></svg></button>
+            <button class="tool-btn" data-cmd="undo" title="撤销 (Ctrl/Cmd+Z)"><svg class="icon"><use href="#i-undo"></use></svg></button>
+            <button class="tool-btn" data-cmd="redo" title="重做 (Ctrl/Cmd+Shift+Z)"><svg class="icon"><use href="#i-redo"></use></svg></button>
+            
+            
+            <div class="custom-select" id="styleSelect" data-value="p" title="段落样式">
+              <button type="button" class="custom-select-trigger">
+                <span class="custom-select-label">正文</span>
+                <svg class="icon caret"><use href="#i-chevron-down"></use></svg>
+              </button>
+              <div class="custom-select-menu">
+                <button type="button" data-value="p" class="selected"><span>正文</span><small>普通段落</small></button>
+                <button type="button" data-value="h1"><span>标题 1</span><small>一级标题</small></button>
+                <button type="button" data-value="h2"><span>标题 2</span><small>二级标题</small></button>
+                <button type="button" data-value="h3"><span>标题 3</span><small>三级标题</small></button>
+                <button type="button" data-value="h4"><span>标题 4</span><small>四级标题</small></button>
+                <button type="button" data-value="h5"><span>标题 5</span><small>五级标题</small></button>
+                <button type="button" data-value="h6"><span>标题 6</span><small>六级标题</small></button>
+                <div class="custom-select-divider"></div>
+                <button type="button" data-value="quote"><span>引用</span><small>引用块</small></button>
+                <button type="button" data-value="ul"><span>无序列表</span><small>项目符号</small></button>
+                <button type="button" data-value="ol"><span>有序列表</span><small>数字编号</small></button>
+                <button type="button" data-value="task"><span>任务列表</span><small>待办复选框</small></button>
+                <button type="button" data-value="codeblock"><span>代码块</span><small>多行代码</small></button>
+              </div>
+            </div>
+            
+            <button class="tool-btn" data-cmd="bold" title="粗体 (Ctrl+B)"><svg class="icon"><use href="#i-bold"></use></svg></button>
+            <button class="tool-btn" data-cmd="italic" title="斜体 (Ctrl+I)"><svg class="icon"><use href="#i-italic"></use></svg></button>
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div><div class="wow-dropdown"><button type="button" class="wow-drop-trigger">插入<svg class="icon caret"><use href="#i-chevron-down"></use></svg></button><div class="wow-drop-menu"><button class="tool-btn" data-cmd="code" title="行内代码 (Ctrl+Shift+C)" data-label="行内代码"><svg class="icon"><use href="#i-code"></use></svg></button><button class="tool-btn" data-cmd="codeblock" title="代码块" data-label="代码块"><svg class="icon"><use href="#i-codeblock"></use></svg></button><button class="tool-btn" data-cmd="quote" title="引用 (Ctrl+Shift+Q)" data-label="引用"><svg class="icon"><use href="#i-quote"></use></svg></button><button class="tool-btn tool-lowfreq" data-cmd="hr" title="分割线" data-label="分割线"><svg class="icon"><use href="#i-hr"></use></svg></button><button class="tool-btn" data-cmd="task" title="任务列表" data-label="任务列表"><svg class="icon"><use href="#i-task"></use></svg></button><div class="wow-row"><div class="custom-select compact tool-pinned" id="mathPicker" title="上标 / 下标 / 公式">
+              <button type="button" class="custom-select-trigger">
+                <svg class="icon"><use href="#i-sigma"></use></svg>
+                <svg class="icon caret"><use href="#i-chevron-down"></use></svg>
+              </button>
+              <div class="custom-select-menu">
+                <button type="button" data-cmd="superscript" title="上标 ^文字^"><span class="math-mark">x²</span> 上标</button>
+                <button type="button" data-cmd="subscript" title="下标 ~文字~"><span class="math-mark">x₂</span> 下标</button>
+                <div class="custom-select-divider"></div>
+                <button type="button" data-cmd="inlineMath" title="行内公式 $…$"><span class="math-mark">∑</span> 行内公式</button>
+                <button type="button" data-cmd="mathBlock" title="公式块 $$…$$"><span class="math-mark">∑</span> 公式块</button>
+              </div>
+            </div><span class="wow-item-label">公式</span></div><div class="wow-row"><div class="table-picker" id="tablePicker">
+              <button type="button" class="tool-btn" id="tablePickerBtn" title="插入表格"><svg class="icon"><use href="#i-table"></use></svg></button>
+              <div class="table-grid-popover" id="tableGridPopover">
+                <div class="table-grid-title">插入表格</div>
+                <div class="table-grid" id="tableGrid"><button type="button" class="table-cell" data-row="1" data-col="1" title="1 列 × 1 行"></button><button type="button" class="table-cell" data-row="1" data-col="2" title="2 列 × 1 行"></button><button type="button" class="table-cell" data-row="1" data-col="3" title="3 列 × 1 行"></button><button type="button" class="table-cell" data-row="1" data-col="4" title="4 列 × 1 行"></button><button type="button" class="table-cell" data-row="1" data-col="5" title="5 列 × 1 行"></button><button type="button" class="table-cell" data-row="1" data-col="6" title="6 列 × 1 行"></button><button type="button" class="table-cell" data-row="1" data-col="7" title="7 列 × 1 行"></button><button type="button" class="table-cell" data-row="1" data-col="8" title="8 列 × 1 行"></button><button type="button" class="table-cell" data-row="2" data-col="1" title="1 列 × 2 行"></button><button type="button" class="table-cell" data-row="2" data-col="2" title="2 列 × 2 行"></button><button type="button" class="table-cell" data-row="2" data-col="3" title="3 列 × 2 行"></button><button type="button" class="table-cell" data-row="2" data-col="4" title="4 列 × 2 行"></button><button type="button" class="table-cell" data-row="2" data-col="5" title="5 列 × 2 行"></button><button type="button" class="table-cell" data-row="2" data-col="6" title="6 列 × 2 行"></button><button type="button" class="table-cell" data-row="2" data-col="7" title="7 列 × 2 行"></button><button type="button" class="table-cell" data-row="2" data-col="8" title="8 列 × 2 行"></button><button type="button" class="table-cell" data-row="3" data-col="1" title="1 列 × 3 行"></button><button type="button" class="table-cell" data-row="3" data-col="2" title="2 列 × 3 行"></button><button type="button" class="table-cell" data-row="3" data-col="3" title="3 列 × 3 行"></button><button type="button" class="table-cell" data-row="3" data-col="4" title="4 列 × 3 行"></button><button type="button" class="table-cell" data-row="3" data-col="5" title="5 列 × 3 行"></button><button type="button" class="table-cell" data-row="3" data-col="6" title="6 列 × 3 行"></button><button type="button" class="table-cell" data-row="3" data-col="7" title="7 列 × 3 行"></button><button type="button" class="table-cell" data-row="3" data-col="8" title="8 列 × 3 行"></button><button type="button" class="table-cell" data-row="4" data-col="1" title="1 列 × 4 行"></button><button type="button" class="table-cell" data-row="4" data-col="2" title="2 列 × 4 行"></button><button type="button" class="table-cell" data-row="4" data-col="3" title="3 列 × 4 行"></button><button type="button" class="table-cell" data-row="4" data-col="4" title="4 列 × 4 行"></button><button type="button" class="table-cell" data-row="4" data-col="5" title="5 列 × 4 行"></button><button type="button" class="table-cell" data-row="4" data-col="6" title="6 列 × 4 行"></button><button type="button" class="table-cell" data-row="4" data-col="7" title="7 列 × 4 行"></button><button type="button" class="table-cell" data-row="4" data-col="8" title="8 列 × 4 行"></button><button type="button" class="table-cell" data-row="5" data-col="1" title="1 列 × 5 行"></button><button type="button" class="table-cell" data-row="5" data-col="2" title="2 列 × 5 行"></button><button type="button" class="table-cell" data-row="5" data-col="3" title="3 列 × 5 行"></button><button type="button" class="table-cell" data-row="5" data-col="4" title="4 列 × 5 行"></button><button type="button" class="table-cell" data-row="5" data-col="5" title="5 列 × 5 行"></button><button type="button" class="table-cell" data-row="5" data-col="6" title="6 列 × 5 行"></button><button type="button" class="table-cell" data-row="5" data-col="7" title="7 列 × 5 行"></button><button type="button" class="table-cell" data-row="5" data-col="8" title="8 列 × 5 行"></button><button type="button" class="table-cell" data-row="6" data-col="1" title="1 列 × 6 行"></button><button type="button" class="table-cell" data-row="6" data-col="2" title="2 列 × 6 行"></button><button type="button" class="table-cell" data-row="6" data-col="3" title="3 列 × 6 行"></button><button type="button" class="table-cell" data-row="6" data-col="4" title="4 列 × 6 行"></button><button type="button" class="table-cell" data-row="6" data-col="5" title="5 列 × 6 行"></button><button type="button" class="table-cell" data-row="6" data-col="6" title="6 列 × 6 行"></button><button type="button" class="table-cell" data-row="6" data-col="7" title="7 列 × 6 行"></button><button type="button" class="table-cell" data-row="6" data-col="8" title="8 列 × 6 行"></button><button type="button" class="table-cell" data-row="7" data-col="1" title="1 列 × 7 行"></button><button type="button" class="table-cell" data-row="7" data-col="2" title="2 列 × 7 行"></button><button type="button" class="table-cell" data-row="7" data-col="3" title="3 列 × 7 行"></button><button type="button" class="table-cell" data-row="7" data-col="4" title="4 列 × 7 行"></button><button type="button" class="table-cell" data-row="7" data-col="5" title="5 列 × 7 行"></button><button type="button" class="table-cell" data-row="7" data-col="6" title="6 列 × 7 行"></button><button type="button" class="table-cell" data-row="7" data-col="7" title="7 列 × 7 行"></button><button type="button" class="table-cell" data-row="7" data-col="8" title="8 列 × 7 行"></button><button type="button" class="table-cell" data-row="8" data-col="1" title="1 列 × 8 行"></button><button type="button" class="table-cell" data-row="8" data-col="2" title="2 列 × 8 行"></button><button type="button" class="table-cell" data-row="8" data-col="3" title="3 列 × 8 行"></button><button type="button" class="table-cell" data-row="8" data-col="4" title="4 列 × 8 行"></button><button type="button" class="table-cell" data-row="8" data-col="5" title="5 列 × 8 行"></button><button type="button" class="table-cell" data-row="8" data-col="6" title="6 列 × 8 行"></button><button type="button" class="table-cell" data-row="8" data-col="7" title="7 列 × 8 行"></button><button type="button" class="table-cell" data-row="8" data-col="8" title="8 列 × 8 行"></button></div>
+                <div class="table-grid-label" id="tableGridLabel">移动鼠标选择行列</div>
+              </div>
+            </div><span class="wow-item-label">表格</span></div></div></div><div class="wow-dropdown"><button type="button" class="wow-drop-trigger">格式<svg class="icon caret"><use href="#i-chevron-down"></use></svg></button><div class="wow-drop-menu"><div class="wow-row"><div class="color-picker" id="colorPicker">
+              <button type="button" class="tool-btn color-trigger" id="colorPickerBtn" title="文字颜色"><span class="color-letter">A</span><span class="color-underline" id="colorIndicator"></span></button>
+              <div class="color-popover yq-popover" id="colorPopover">
+                <button type="button" class="yq-default" id="colorDefault"><span class="yq-default-swatch"></span><span>默认</span></button>
+                <div class="yq-swatches yq-grayscale" id="colorGrayscale"><button type="button" class="yq-swatch" title="#000000" data-color="#000000" style="background: rgb(0, 0, 0);"></button><button type="button" class="yq-swatch" title="#4A4A4A" data-color="#4A4A4A" style="background: rgb(74, 74, 74);"></button><button type="button" class="yq-swatch" title="#6B6B6B" data-color="#6B6B6B" style="background: rgb(107, 107, 107);"></button><button type="button" class="yq-swatch" title="#8C8C8C" data-color="#8C8C8C" style="background: rgb(140, 140, 140);"></button><button type="button" class="yq-swatch" title="#ADADAD" data-color="#ADADAD" style="background: rgb(173, 173, 173);"></button><button type="button" class="yq-swatch" title="#CFCFCF" data-color="#CFCFCF" style="background: rgb(207, 207, 207);"></button><button type="button" class="yq-swatch" title="#E0E0E0" data-color="#E0E0E0" style="background: rgb(224, 224, 224);"></button><button type="button" class="yq-swatch" title="#EBEBEB" data-color="#EBEBEB" style="background: rgb(235, 235, 235);"></button><button type="button" class="yq-swatch" title="#F5F5F5" data-color="#F5F5F5" style="background: rgb(245, 245, 245);"></button><button type="button" class="yq-swatch" title="#FFFFFF" data-color="#FFFFFF" style="background: rgb(255, 255, 255);"></button></div>
+                <div class="yq-swatches yq-matrix" id="colorSwatches"><button type="button" class="yq-swatch" title="#FF4D4F" data-color="#FF4D4F" style="background: rgb(255, 77, 79);"></button><button type="button" class="yq-swatch" title="#FF7A45" data-color="#FF7A45" style="background: rgb(255, 122, 69);"></button><button type="button" class="yq-swatch" title="#FFA940" data-color="#FFA940" style="background: rgb(255, 169, 64);"></button><button type="button" class="yq-swatch" title="#FFC53D" data-color="#FFC53D" style="background: rgb(255, 197, 61);"></button><button type="button" class="yq-swatch" title="#A0D911" data-color="#A0D911" style="background: rgb(160, 217, 17);"></button><button type="button" class="yq-swatch" title="#52C41A" data-color="#52C41A" style="background: rgb(82, 196, 26);"></button><button type="button" class="yq-swatch" title="#13C2C2" data-color="#13C2C2" style="background: rgb(19, 194, 194);"></button><button type="button" class="yq-swatch" title="#1890FF" data-color="#1890FF" style="background: rgb(24, 144, 255);"></button><button type="button" class="yq-swatch" title="#722ED1" data-color="#722ED1" style="background: rgb(114, 46, 209);"></button><button type="button" class="yq-swatch" title="#EB2F96" data-color="#EB2F96" style="background: rgb(235, 47, 150);"></button><button type="button" class="yq-swatch" title="#FFA39E" data-color="#FFA39E" style="background: rgb(255, 163, 158);"></button><button type="button" class="yq-swatch" title="#FFBB96" data-color="#FFBB96" style="background: rgb(255, 187, 150);"></button><button type="button" class="yq-swatch" title="#FFD591" data-color="#FFD591" style="background: rgb(255, 213, 145);"></button><button type="button" class="yq-swatch" title="#FFE58F" data-color="#FFE58F" style="background: rgb(255, 229, 143);"></button><button type="button" class="yq-swatch" title="#D3F261" data-color="#D3F261" style="background: rgb(211, 242, 97);"></button><button type="button" class="yq-swatch" title="#B7EB8F" data-color="#B7EB8F" style="background: rgb(183, 235, 143);"></button><button type="button" class="yq-swatch" title="#87E8DE" data-color="#87E8DE" style="background: rgb(135, 232, 222);"></button><button type="button" class="yq-swatch" title="#91D5FF" data-color="#91D5FF" style="background: rgb(145, 213, 255);"></button><button type="button" class="yq-swatch" title="#D3ADF7" data-color="#D3ADF7" style="background: rgb(211, 173, 247);"></button><button type="button" class="yq-swatch" title="#FFADD2" data-color="#FFADD2" style="background: rgb(255, 173, 210);"></button><button type="button" class="yq-swatch" title="#FFCCC7" data-color="#FFCCC7" style="background: rgb(255, 204, 199);"></button><button type="button" class="yq-swatch" title="#FFD8BF" data-color="#FFD8BF" style="background: rgb(255, 216, 191);"></button><button type="button" class="yq-swatch" title="#FFE7BA" data-color="#FFE7BA" style="background: rgb(255, 231, 186);"></button><button type="button" class="yq-swatch" title="#FFF1B8" data-color="#FFF1B8" style="background: rgb(255, 241, 184);"></button><button type="button" class="yq-swatch" title="#E8F79B" data-color="#E8F79B" style="background: rgb(232, 247, 155);"></button><button type="button" class="yq-swatch" title="#D9F7BE" data-color="#D9F7BE" style="background: rgb(217, 247, 190);"></button><button type="button" class="yq-swatch" title="#B5F5EC" data-color="#B5F5EC" style="background: rgb(181, 245, 236);"></button><button type="button" class="yq-swatch" title="#D6E4FF" data-color="#D6E4FF" style="background: rgb(214, 228, 255);"></button><button type="button" class="yq-swatch" title="#EEDCFF" data-color="#EEDCFF" style="background: rgb(238, 220, 255);"></button><button type="button" class="yq-swatch" title="#FFD6E7" data-color="#FFD6E7" style="background: rgb(255, 214, 231);"></button><button type="button" class="yq-swatch" title="#CF1322" data-color="#CF1322" style="background: rgb(207, 19, 34);"></button><button type="button" class="yq-swatch" title="#D4380D" data-color="#D4380D" style="background: rgb(212, 56, 13);"></button><button type="button" class="yq-swatch" title="#D46B08" data-color="#D46B08" style="background: rgb(212, 107, 8);"></button><button type="button" class="yq-swatch" title="#D4B106" data-color="#D4B106" style="background: rgb(212, 177, 6);"></button><button type="button" class="yq-swatch" title="#5B8C00" data-color="#5B8C00" style="background: rgb(91, 140, 0);"></button><button type="button" class="yq-swatch" title="#389E0D" data-color="#389E0D" style="background: rgb(56, 158, 13);"></button><button type="button" class="yq-swatch" title="#08979C" data-color="#08979C" style="background: rgb(8, 151, 156);"></button><button type="button" class="yq-swatch" title="#096DD9" data-color="#096DD9" style="background: rgb(9, 109, 217);"></button><button type="button" class="yq-swatch" title="#531DAB" data-color="#531DAB" style="background: rgb(83, 29, 171);"></button><button type="button" class="yq-swatch" title="#C41D7F" data-color="#C41D7F" style="background: rgb(196, 29, 127);"></button><button type="button" class="yq-swatch" title="#820014" data-color="#820014" style="background: rgb(130, 0, 20);"></button><button type="button" class="yq-swatch" title="#7E2507" data-color="#7E2507" style="background: rgb(126, 37, 7);"></button><button type="button" class="yq-swatch" title="#874300" data-color="#874300" style="background: rgb(135, 67, 0);"></button><button type="button" class="yq-swatch" title="#8C6D00" data-color="#8C6D00" style="background: rgb(140, 109, 0);"></button><button type="button" class="yq-swatch" title="#3F6600" data-color="#3F6600" style="background: rgb(63, 102, 0);"></button><button type="button" class="yq-swatch" title="#237804" data-color="#237804" style="background: rgb(35, 120, 4);"></button><button type="button" class="yq-swatch" title="#00474F" data-color="#00474F" style="background: rgb(0, 71, 79);"></button><button type="button" class="yq-swatch" title="#003A8C" data-color="#003A8C" style="background: rgb(0, 58, 140);"></button><button type="button" class="yq-swatch" title="#391085" data-color="#391085" style="background: rgb(57, 16, 133);"></button><button type="button" class="yq-swatch" title="#780037" data-color="#780037" style="background: rgb(120, 0, 55);"></button></div>
+                <div class="yq-section-title">渐变色</div>
+                <div class="yq-gradients" id="colorGradients"><button type="button" class="yq-gradient" title="渐变 #1890FF,#722ED1" data-color="linear-gradient(135deg, #1890FF,#722ED1)" style="background: linear-gradient(135deg, rgb(24, 144, 255), rgb(114, 46, 209));"></button><button type="button" class="yq-gradient" title="渐变 #722ED1,#EB2F96" data-color="linear-gradient(135deg, #722ED1,#EB2F96)" style="background: linear-gradient(135deg, rgb(114, 46, 209), rgb(235, 47, 150));"></button><button type="button" class="yq-gradient" title="渐变 #EB2F96,#FA8C16" data-color="linear-gradient(135deg, #EB2F96,#FA8C16)" style="background: linear-gradient(135deg, rgb(235, 47, 150), rgb(250, 140, 22));"></button><button type="button" class="yq-gradient" title="渐变 #FA541C,#FAAD14" data-color="linear-gradient(135deg, #FA541C,#FAAD14)" style="background: linear-gradient(135deg, rgb(250, 84, 28), rgb(250, 173, 20));"></button></div>
+                <div class="yq-section-title">最近使用自定义颜色</div>
+                <div class="yq-recent" id="colorRecent"><span class="yq-empty">暂无</span></div>
+                <button type="button" class="yq-more" id="colorMore"><span class="yq-wheel"></span><span>更多颜色</span><svg class="icon yq-arrow"><use href="#i-chevron"></use></svg></button>
+                <input type="color" id="colorCustom" value="#e11d48" class="yq-color-input">
+              </div>
+            </div><span class="wow-item-label">文字颜色</span></div><div class="wow-row"><div class="color-picker" id="highlightPicker">
+              <button type="button" class="tool-btn color-trigger" id="highlightPickerBtn" title="背景高亮"><span class="color-letter" id="hlLetter">A</span></button>
+              <div class="color-popover yq-popover" id="highlightPopover">
+                <button type="button" class="yq-default" id="highlightDefault"><span class="yq-default-swatch"></span><span>默认</span></button>
+                <div class="yq-swatches yq-grayscale" id="highlightGrayscale"><button type="button" class="yq-swatch" title="#000000" data-color="#000000" style="background: rgb(0, 0, 0);"></button><button type="button" class="yq-swatch" title="#4A4A4A" data-color="#4A4A4A" style="background: rgb(74, 74, 74);"></button><button type="button" class="yq-swatch" title="#6B6B6B" data-color="#6B6B6B" style="background: rgb(107, 107, 107);"></button><button type="button" class="yq-swatch" title="#8C8C8C" data-color="#8C8C8C" style="background: rgb(140, 140, 140);"></button><button type="button" class="yq-swatch" title="#ADADAD" data-color="#ADADAD" style="background: rgb(173, 173, 173);"></button><button type="button" class="yq-swatch" title="#CFCFCF" data-color="#CFCFCF" style="background: rgb(207, 207, 207);"></button><button type="button" class="yq-swatch" title="#E0E0E0" data-color="#E0E0E0" style="background: rgb(224, 224, 224);"></button><button type="button" class="yq-swatch" title="#EBEBEB" data-color="#EBEBEB" style="background: rgb(235, 235, 235);"></button><button type="button" class="yq-swatch" title="#F5F5F5" data-color="#F5F5F5" style="background: rgb(245, 245, 245);"></button><button type="button" class="yq-swatch" title="#FFFFFF" data-color="#FFFFFF" style="background: rgb(255, 255, 255);"></button></div>
+                <div class="yq-swatches yq-matrix" id="highlightSwatches"><button type="button" class="yq-swatch" title="#FF4D4F" data-color="#FF4D4F" style="background: rgb(255, 77, 79);"></button><button type="button" class="yq-swatch" title="#FF7A45" data-color="#FF7A45" style="background: rgb(255, 122, 69);"></button><button type="button" class="yq-swatch" title="#FFA940" data-color="#FFA940" style="background: rgb(255, 169, 64);"></button><button type="button" class="yq-swatch" title="#FFC53D" data-color="#FFC53D" style="background: rgb(255, 197, 61);"></button><button type="button" class="yq-swatch" title="#A0D911" data-color="#A0D911" style="background: rgb(160, 217, 17);"></button><button type="button" class="yq-swatch" title="#52C41A" data-color="#52C41A" style="background: rgb(82, 196, 26);"></button><button type="button" class="yq-swatch" title="#13C2C2" data-color="#13C2C2" style="background: rgb(19, 194, 194);"></button><button type="button" class="yq-swatch" title="#1890FF" data-color="#1890FF" style="background: rgb(24, 144, 255);"></button><button type="button" class="yq-swatch" title="#722ED1" data-color="#722ED1" style="background: rgb(114, 46, 209);"></button><button type="button" class="yq-swatch" title="#EB2F96" data-color="#EB2F96" style="background: rgb(235, 47, 150);"></button><button type="button" class="yq-swatch" title="#FFA39E" data-color="#FFA39E" style="background: rgb(255, 163, 158);"></button><button type="button" class="yq-swatch" title="#FFBB96" data-color="#FFBB96" style="background: rgb(255, 187, 150);"></button><button type="button" class="yq-swatch" title="#FFD591" data-color="#FFD591" style="background: rgb(255, 213, 145);"></button><button type="button" class="yq-swatch" title="#FFE58F" data-color="#FFE58F" style="background: rgb(255, 229, 143);"></button><button type="button" class="yq-swatch" title="#D3F261" data-color="#D3F261" style="background: rgb(211, 242, 97);"></button><button type="button" class="yq-swatch" title="#B7EB8F" data-color="#B7EB8F" style="background: rgb(183, 235, 143);"></button><button type="button" class="yq-swatch" title="#87E8DE" data-color="#87E8DE" style="background: rgb(135, 232, 222);"></button><button type="button" class="yq-swatch" title="#91D5FF" data-color="#91D5FF" style="background: rgb(145, 213, 255);"></button><button type="button" class="yq-swatch" title="#D3ADF7" data-color="#D3ADF7" style="background: rgb(211, 173, 247);"></button><button type="button" class="yq-swatch" title="#FFADD2" data-color="#FFADD2" style="background: rgb(255, 173, 210);"></button><button type="button" class="yq-swatch" title="#FFCCC7" data-color="#FFCCC7" style="background: rgb(255, 204, 199);"></button><button type="button" class="yq-swatch" title="#FFD8BF" data-color="#FFD8BF" style="background: rgb(255, 216, 191);"></button><button type="button" class="yq-swatch" title="#FFE7BA" data-color="#FFE7BA" style="background: rgb(255, 231, 186);"></button><button type="button" class="yq-swatch" title="#FFF1B8" data-color="#FFF1B8" style="background: rgb(255, 241, 184);"></button><button type="button" class="yq-swatch" title="#E8F79B" data-color="#E8F79B" style="background: rgb(232, 247, 155);"></button><button type="button" class="yq-swatch" title="#D9F7BE" data-color="#D9F7BE" style="background: rgb(217, 247, 190);"></button><button type="button" class="yq-swatch" title="#B5F5EC" data-color="#B5F5EC" style="background: rgb(181, 245, 236);"></button><button type="button" class="yq-swatch" title="#D6E4FF" data-color="#D6E4FF" style="background: rgb(214, 228, 255);"></button><button type="button" class="yq-swatch" title="#EEDCFF" data-color="#EEDCFF" style="background: rgb(238, 220, 255);"></button><button type="button" class="yq-swatch" title="#FFD6E7" data-color="#FFD6E7" style="background: rgb(255, 214, 231);"></button><button type="button" class="yq-swatch" title="#CF1322" data-color="#CF1322" style="background: rgb(207, 19, 34);"></button><button type="button" class="yq-swatch" title="#D4380D" data-color="#D4380D" style="background: rgb(212, 56, 13);"></button><button type="button" class="yq-swatch" title="#D46B08" data-color="#D46B08" style="background: rgb(212, 107, 8);"></button><button type="button" class="yq-swatch" title="#D4B106" data-color="#D4B106" style="background: rgb(212, 177, 6);"></button><button type="button" class="yq-swatch" title="#5B8C00" data-color="#5B8C00" style="background: rgb(91, 140, 0);"></button><button type="button" class="yq-swatch" title="#389E0D" data-color="#389E0D" style="background: rgb(56, 158, 13);"></button><button type="button" class="yq-swatch" title="#08979C" data-color="#08979C" style="background: rgb(8, 151, 156);"></button><button type="button" class="yq-swatch" title="#096DD9" data-color="#096DD9" style="background: rgb(9, 109, 217);"></button><button type="button" class="yq-swatch" title="#531DAB" data-color="#531DAB" style="background: rgb(83, 29, 171);"></button><button type="button" class="yq-swatch" title="#C41D7F" data-color="#C41D7F" style="background: rgb(196, 29, 127);"></button><button type="button" class="yq-swatch" title="#820014" data-color="#820014" style="background: rgb(130, 0, 20);"></button><button type="button" class="yq-swatch" title="#7E2507" data-color="#7E2507" style="background: rgb(126, 37, 7);"></button><button type="button" class="yq-swatch" title="#874300" data-color="#874300" style="background: rgb(135, 67, 0);"></button><button type="button" class="yq-swatch" title="#8C6D00" data-color="#8C6D00" style="background: rgb(140, 109, 0);"></button><button type="button" class="yq-swatch" title="#3F6600" data-color="#3F6600" style="background: rgb(63, 102, 0);"></button><button type="button" class="yq-swatch" title="#237804" data-color="#237804" style="background: rgb(35, 120, 4);"></button><button type="button" class="yq-swatch" title="#00474F" data-color="#00474F" style="background: rgb(0, 71, 79);"></button><button type="button" class="yq-swatch" title="#003A8C" data-color="#003A8C" style="background: rgb(0, 58, 140);"></button><button type="button" class="yq-swatch" title="#391085" data-color="#391085" style="background: rgb(57, 16, 133);"></button><button type="button" class="yq-swatch" title="#780037" data-color="#780037" style="background: rgb(120, 0, 55);"></button></div>
+                <div class="yq-section-title">最近使用自定义颜色</div>
+                <div class="yq-recent" id="highlightRecent"><span class="yq-empty">暂无</span></div>
+                <button type="button" class="yq-more" id="highlightMore"><span class="yq-wheel"></span><span>更多颜色</span><svg class="icon yq-arrow"><use href="#i-chevron"></use></svg></button>
+                <input type="color" id="highlightCustom" value="#fde047" class="yq-color-input">
+              </div>
+            </div><span class="wow-item-label">背景高亮</span></div><div class="wow-row"><div class="align-picker" id="alignPicker">
+              <button type="button" class="tool-btn" id="alignPickerBtn" title="对齐方式"><svg class="icon"><use href="#i-align"></use></svg></button>
+              <div class="align-popover" id="alignPopover">
+                <button type="button" class="align-opt selected" data-align="left" title="左对齐"><svg class="icon"><use href="#i-align-left"></use></svg></button>
+                <button type="button" class="align-opt" data-align="center" title="居中对齐"><svg class="icon"><use href="#i-align-center"></use></svg></button>
+                <button type="button" class="align-opt" data-align="right" title="右对齐"><svg class="icon"><use href="#i-align-right"></use></svg></button>
+                <button type="button" class="align-opt" data-align="justify" title="两端对齐"><svg class="icon"><use href="#i-align-justify"></use></svg></button>
+              </div>
+            </div><span class="wow-item-label">对齐方式</span></div><div class="wow-row"><div class="custom-select compact indent-picker" id="indentPicker" title="缩进">
+              <button type="button" class="custom-select-trigger">
+                <svg class="icon indent-main-icon"><use href="#i-indent"></use></svg>
+                <svg class="icon caret"><use href="#i-chevron-down"></use></svg>
+              </button>
+              <div class="custom-select-menu">
+                <button type="button" data-action="format:indentIn" title="增加缩进 (Ctrl+])"><svg class="icon"><use href="#i-indent-in"></use></svg></button>
+                <button type="button" data-action="format:indentOut" title="减少缩进 (Ctrl+[)"><svg class="icon"><use href="#i-indent-out"></use></svg></button>
+              </div>
+            </div><span class="wow-item-label">缩进</span></div><div class="custom-select compact" id="sizeSelect" data-value="15" title="字号">
+              <button type="button" class="custom-select-trigger">
+                <span class="cs-text"><span class="cs-cap">字号</span><span class="custom-select-label">15px</span></span>
+                <svg class="icon caret"><use href="#i-chevron-down"></use></svg>
+              </button>
+              <div class="custom-select-menu">
+                <button type="button" data-value="12"><span>12px</span><small>紧凑</small></button>
+                <button type="button" data-value="14"><span>14px</span><small>小号</small></button>
+                <button type="button" data-value="15" class="selected"><span>15px</span><small>默认</small></button>
+                <button type="button" data-value="16"><span>16px</span><small>标准</small></button>
+                <button type="button" data-value="18"><span>18px</span><small>大号</small></button>
+                <button type="button" data-value="20"><span>20px</span><small>更大</small></button>
+                <button type="button" data-value="24"><span>24px</span><small>超大</small></button>
+                <button type="button" data-value="28"><span>28px</span><small>展示</small></button>
+                <button type="button" data-value="32"><span>32px</span><small>标题级</small></button>
+              </div>
+            </div><div class="custom-select compact tool-pinned" id="lineHeightSelect" data-value="2" title="行高（行距 = 字号 × 倍数）">
+              <button type="button" class="custom-select-trigger">
+                <span class="cs-text"><span class="cs-cap">行高</span><span class="custom-select-label">2</span></span>
+                <svg class="icon caret"><use href="#i-chevron-down"></use></svg>
+              </button>
+              <div class="custom-select-menu">
+                <button type="button" data-value="1"><span>1</span><small>紧凑</small></button>
+                <button type="button" data-value="1.15"><span>1.15</span><small>标准</small></button>
+                <button type="button" data-value="1.5"><span>1.5</span><small>适中</small></button>
+                <button type="button" data-value="1.7"><span>1.7</span><small>舒适</small></button>
+                <button type="button" data-value="2" class="selected"><span>2</span><small>宽松 · 默认</small></button>
+                <button type="button" data-value="2.5"><span>2.5</span><small>很宽</small></button>
+                <button type="button" data-value="3"><span>3</span><small>超宽</small></button>
+              </div>
+            </div><button class="tool-btn" data-cmd="strike" title="删除线 (Ctrl+Shift+X)" data-label="删除线"><svg class="icon"><use href="#i-strike"></use></svg></button><button class="tool-btn" data-cmd="underline" title="下划线 (Ctrl+U)" data-label="下划线"><svg class="icon"><use href="#i-underline"></use></svg></button><div class="wow-row"><button class="tool-btn tool-lowfreq" id="btnFormatPainter" data-cmd="formatPainter" title="格式刷：先选中带格式的文本，再点此按钮，然后选中目标文本即可套用格式（Esc 取消）"><svg class="icon"><use href="#i-format-brush"></use></svg></button><span class="wow-item-label">格式刷</span></div><button class="tool-btn tool-lowfreq" data-cmd="clearFormat" title="清除格式：去掉所选内容的 Markdown 标记，保留纯文本" data-label="清除格式"><svg class="icon"><use href="#i-clear-format"></use></svg></button><button class="tool-btn tool-lowfreq" data-cmd="copy" title="复制选中内容" data-label="复制"><svg class="icon"><use href="#i-copy"></use></svg></button></div></div>
+    
+          <div class="tool-group tool-group-base">
+            <button class="tool-btn" data-cmd="link" title="链接 (Ctrl+L)"><svg class="icon"><use href="#i-link"></use></svg></button>
+            
+            
+            
+            <button class="tool-btn" data-cmd="image" title="图片"><svg class="icon"><use href="#i-image"></use></svg></button>
+            
+            
+            
+            
+          </div>
+    
+          <div class="tool-group tool-group-base">
+            
+            
+            
+            
+            
+            
+            
+            
+            <!-- 窄窗口溢出收纳：放不下的工具自动收进这里 -->
+            <div class="toolbar-overflow has-overflow" id="toolbarOverflow">
+              <button class="tool-btn" id="btnToolOverflow" title="更多工具" aria-label="更多工具"><svg class="icon"><use href="#i-more"></use></svg></button>
+              <div class="toolbar-overflow-menu" id="toolOverflowMenu"><button class="tool-btn" data-cmd="ol" title="有序列表 (Ctrl+Shift+7)"><svg class="icon"><use href="#i-ol"></use></svg></button><button class="tool-btn" data-cmd="ul" title="无序列表 (Ctrl+Shift+8)"><svg class="icon"><use href="#i-ul"></use></svg></button></div>
+            </div>
+          </div>
+    
+          <div class="toolbar-tail">
+            <button class="tool-btn tool-publish tool-pinned" id="btnPublishNow" title="预览变更并发布" aria-label="预览变更并发布"><svg class="icon"><use href="#i-publish"></use></svg></button>
+            <button class="tool-btn" id="btnCycleView" title="视图：分屏显示（点击切换）"><svg class="icon"><use id="cycleViewIcon" href="#i-view-split"></use></svg></button>
+            <button class="tool-btn" id="btnFocusMode" title="专注模式（Esc 退出）"><svg class="icon"><use href="#i-focus"></use></svg></button>
+            <button class="tool-btn" id="btnToggleTheme" title="切换到暗色主题"><svg class="icon"><use href="#i-moon"></use></svg></button>
+            <button class="tool-btn" data-cmd="settings" title="设置"><svg class="icon"><use href="#i-settings"></use></svg></button>
           </div>
         </div>
-        <span class="sep"></span>
-        <button class="tool-btn" data-cmd="bold" title="粗体 (Ctrl+B)"><svg class="icon"><use href="#i-bold"></use></svg></button>
-        <button class="tool-btn" data-cmd="italic" title="斜体 (Ctrl+I)"><svg class="icon"><use href="#i-italic"></use></svg></button>
-        <button class="tool-btn" data-cmd="strike" title="删除线 (Ctrl+Shift+X)"><svg class="icon"><use href="#i-strike"></use></svg></button>
-        <button class="tool-btn" data-cmd="underline" title="下划线 (Ctrl+U)"><svg class="icon"><use href="#i-underline"></use></svg></button>
-        <span class="sep"></span>
-        <div class="color-picker" id="colorPicker">
-          <button type="button" class="tool-btn color-trigger" id="colorPickerBtn" title="文字颜色"><span class="color-letter">A</span><span class="color-underline" id="colorIndicator"></span></button>
-          <div class="color-popover yq-popover" id="colorPopover">
-            <button type="button" class="yq-default" id="colorDefault"><span class="yq-default-swatch"></span><span>默认</span></button>
-            <div class="yq-swatches yq-grayscale" id="colorGrayscale"></div>
-            <div class="yq-swatches yq-matrix" id="colorSwatches"></div>
-            <div class="yq-section-title">渐变色</div>
-            <div class="yq-gradients" id="colorGradients"></div>
-            <div class="yq-section-title">最近使用自定义颜色</div>
-            <div class="yq-recent" id="colorRecent"><span class="yq-empty">暂无</span></div>
-            <button type="button" class="yq-more" id="colorMore"><span class="yq-wheel"></span><span>更多颜色</span><svg class="icon yq-arrow"><use href="#i-chevron"></use></svg></button>
-            <input type="color" id="colorCustom" value="#e11d48" class="yq-color-input" />
-          </div>
-        </div>
-        <div class="color-picker" id="highlightPicker">
-          <button type="button" class="tool-btn color-trigger" id="highlightPickerBtn" title="背景高亮"><span class="color-letter" id="hlLetter">A</span></button>
-          <div class="color-popover yq-popover" id="highlightPopover">
-            <button type="button" class="yq-default" id="highlightDefault"><span class="yq-default-swatch"></span><span>默认</span></button>
-            <div class="yq-swatches yq-grayscale" id="highlightGrayscale"></div>
-            <div class="yq-swatches yq-matrix" id="highlightSwatches"></div>
-            <div class="yq-section-title">最近使用自定义颜色</div>
-            <div class="yq-recent" id="highlightRecent"><span class="yq-empty">暂无</span></div>
-            <button type="button" class="yq-more" id="highlightMore"><span class="yq-wheel"></span><span>更多颜色</span><svg class="icon yq-arrow"><use href="#i-chevron"></use></svg></button>
-            <input type="color" id="highlightCustom" value="#fde047" class="yq-color-input" />
-          </div>
-        </div>
-        <span class="sep"></span>
-        <button class="tool-btn" data-cmd="ul" title="无序列表 (Ctrl+Shift+8)"><svg class="icon"><use href="#i-ul"></use></svg></button>
-        <button class="tool-btn" data-cmd="ol" title="有序列表 (Ctrl+Shift+7)"><svg class="icon"><use href="#i-ol"></use></svg></button>
-        <button class="tool-btn" data-cmd="task" title="任务列表"><svg class="icon"><use href="#i-task"></use></svg></button>
-      </div>
-
-      <div class="tool-group tool-group-base">
-        <button class="tool-btn" data-cmd="link" title="链接 (Ctrl+L)"><svg class="icon"><use href="#i-link"></use></svg></button>
-        <button class="tool-btn" data-cmd="quote" title="引用 (Ctrl+Shift+Q)"><svg class="icon"><use href="#i-quote"></use></svg></button>
-        <button class="tool-btn tool-lowfreq" data-cmd="hr" title="分割线"><svg class="icon"><use href="#i-hr"></use></svg></button>
-        <span class="sep"></span>
-        <button class="tool-btn" data-cmd="image" title="图片"><svg class="icon"><use href="#i-image"></use></svg></button>
-        <button class="tool-btn" data-cmd="code" title="行内代码 (Ctrl+Shift+C)"><svg class="icon"><use href="#i-code"></use></svg></button>
-        <button class="tool-btn" data-cmd="codeblock" title="代码块"><svg class="icon"><use href="#i-codeblock"></use></svg></button>
-        <div class="custom-select compact tool-pinned" id="mathPicker" title="上标 / 下标 / 公式">
-          <button type="button" class="custom-select-trigger">
-            <svg class="icon"><use href="#i-sigma"></use></svg>
-            <svg class="icon caret"><use href="#i-chevron-down"></use></svg>
-          </button>
-          <div class="custom-select-menu">
-            <button type="button" data-cmd="superscript" title="上标 ^文字^"><span class="math-mark">x²</span> 上标</button>
-            <button type="button" data-cmd="subscript" title="下标 ~文字~"><span class="math-mark">x₂</span> 下标</button>
-            <div class="custom-select-divider"></div>
-            <button type="button" data-cmd="inlineMath" title="行内公式 $…$"><span class="math-mark">∑</span> 行内公式</button>
-            <button type="button" data-cmd="mathBlock" title="公式块 $$…$$"><span class="math-mark">∑</span> 公式块</button>
-          </div>
-        </div>
-        <div class="table-picker" id="tablePicker">
-          <button type="button" class="tool-btn" id="tablePickerBtn" title="插入表格"><svg class="icon"><use href="#i-table"></use></svg></button>
-          <div class="table-grid-popover" id="tableGridPopover">
-            <div class="table-grid-title">插入表格</div>
-            <div class="table-grid" id="tableGrid"></div>
-            <div class="table-grid-label" id="tableGridLabel">移动鼠标选择行列</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="tool-group tool-group-base">
-        <button class="tool-btn tool-lowfreq" id="btnFormatPainter" data-cmd="formatPainter" title="格式刷：先选中带格式的文本，再点此按钮，然后选中目标文本即可套用格式（Esc 取消）"><svg class="icon"><use href="#i-format-brush"></use></svg></button>
-        <button class="tool-btn tool-lowfreq" data-cmd="clearFormat" title="清除格式：去掉所选内容的 Markdown 标记，保留纯文本"><svg class="icon"><use href="#i-clear-format"></use></svg></button>
-        <span class="sep"></span>
-        <div class="custom-select compact" id="sizeSelect" data-value="15" title="字号">
-          <button type="button" class="custom-select-trigger">
-            <span class="cs-text"><span class="cs-cap">字号</span><span class="custom-select-label">15px</span></span>
-            <svg class="icon caret"><use href="#i-chevron-down"></use></svg>
-          </button>
-          <div class="custom-select-menu">
-            <button type="button" data-value="12"><span>12px</span><small>紧凑</small></button>
-            <button type="button" data-value="14"><span>14px</span><small>小号</small></button>
-            <button type="button" data-value="15" class="selected"><span>15px</span><small>默认</small></button>
-            <button type="button" data-value="16"><span>16px</span><small>标准</small></button>
-            <button type="button" data-value="18"><span>18px</span><small>大号</small></button>
-            <button type="button" data-value="20"><span>20px</span><small>更大</small></button>
-            <button type="button" data-value="24"><span>24px</span><small>超大</small></button>
-            <button type="button" data-value="28"><span>28px</span><small>展示</small></button>
-            <button type="button" data-value="32"><span>32px</span><small>标题级</small></button>
-          </div>
-        </div>
-        <div class="custom-select compact tool-pinned" id="lineHeightSelect" data-value="2" title="行高（行距 = 字号 × 倍数）">
-          <button type="button" class="custom-select-trigger">
-            <span class="cs-text"><span class="cs-cap">行高</span><span class="custom-select-label">2</span></span>
-            <svg class="icon caret"><use href="#i-chevron-down"></use></svg>
-          </button>
-          <div class="custom-select-menu">
-            <button type="button" data-value="1"><span>1</span><small>紧凑</small></button>
-            <button type="button" data-value="1.15"><span>1.15</span><small>标准</small></button>
-            <button type="button" data-value="1.5"><span>1.5</span><small>适中</small></button>
-            <button type="button" data-value="1.7"><span>1.7</span><small>舒适</small></button>
-            <button type="button" data-value="2" class="selected"><span>2</span><small>宽松 · 默认</small></button>
-            <button type="button" data-value="2.5"><span>2.5</span><small>很宽</small></button>
-            <button type="button" data-value="3"><span>3</span><small>超宽</small></button>
-          </div>
-        </div>
-        <span class="sep"></span>
-        <div class="align-picker" id="alignPicker">
-          <button type="button" class="tool-btn" id="alignPickerBtn" title="对齐方式"><svg class="icon"><use href="#i-align"></use></svg></button>
-          <div class="align-popover" id="alignPopover">
-            <button type="button" class="align-opt selected" data-align="left" title="左对齐"><svg class="icon"><use href="#i-align-left"></use></svg></button>
-            <button type="button" class="align-opt" data-align="center" title="居中对齐"><svg class="icon"><use href="#i-align-center"></use></svg></button>
-            <button type="button" class="align-opt" data-align="right" title="右对齐"><svg class="icon"><use href="#i-align-right"></use></svg></button>
-            <button type="button" class="align-opt" data-align="justify" title="两端对齐"><svg class="icon"><use href="#i-align-justify"></use></svg></button>
-          </div>
-        </div>
-        <div class="custom-select compact indent-picker" id="indentPicker" title="缩进">
-          <button type="button" class="custom-select-trigger">
-            <svg class="icon indent-main-icon"><use href="#i-indent"></use></svg>
-            <svg class="icon caret"><use href="#i-chevron-down"></use></svg>
-          </button>
-          <div class="custom-select-menu">
-            <button type="button" data-action="format:indentIn" title="增加缩进 (Ctrl+])"><svg class="icon"><use href="#i-indent-in"></use></svg></button>
-            <button type="button" data-action="format:indentOut" title="减少缩进 (Ctrl+[)"><svg class="icon"><use href="#i-indent-out"></use></svg></button>
-          </div>
-        </div>
-        <!-- 窄窗口溢出收纳：放不下的工具自动收进这里 -->
-        <div class="toolbar-overflow" id="toolbarOverflow">
-          <button class="tool-btn" id="btnToolOverflow" title="更多工具" aria-label="更多工具"><svg class="icon"><use href="#i-more"></use></svg></button>
-          <div class="toolbar-overflow-menu" id="toolOverflowMenu"></div>
-        </div>
-      </div>
-
-      <div class="toolbar-tail">
-        <button class="tool-btn tool-publish tool-pinned" id="btnPublishNow" title="预览变更并发布" aria-label="预览变更并发布"><svg class="icon"><use href="#i-publish"></use></svg></button>
-        <button class="tool-btn" id="btnCycleView" title="视图：分屏显示（点击切换）"><svg class="icon"><use id="cycleViewIcon" href="#i-view-split"></use></svg></button>
-        <button class="tool-btn" id="btnFocusMode" title="专注模式（Esc 退出）"><svg class="icon"><use href="#i-focus"></use></svg></button>
-        <button class="tool-btn" id="btnToggleTheme" title="切换暗色/亮色主题"><svg class="icon"><use href="#i-moon"></use></svg></button>
-        <button class="tool-btn" data-cmd="settings" title="设置"><svg class="icon"><use href="#i-settings"></use></svg></button>
-      </div>
-    </div>
 
     <main class="main" id="mainPane">
       <aside class="panel sidebar" id="sidebar">
@@ -595,6 +597,7 @@
           </div>
         </div>
         <div class="outline" id="outline"><div class="outline-empty">当前文档没有标题。<br>用 # 到 ###### 创建标题后<br>会显示在这里。</div></div>
+        <div class="editorial-desk-tag"><b>案头 · kb</b><span>8 篇文档 · 3 个文件夹</span></div>
       </aside>
 
       <button class="sidebar-rail" id="sidebarRail" title="拖动展开侧边栏"></button>
@@ -615,7 +618,7 @@
         </div>
       </section>
 
-      <div class="splitter" id="splitterMain" title="拖动调整宽度"><span class="splitter-grip"></span></div>
+      <div class="splitter" id="splitterMain" title="拖动调整宽度"><span class="splitter-grip"></span><span class="editorial-stitch top"></span><span class="editorial-stitch bottom"></span></div>
 
       <section class="panel preview-pane" id="previewPane">
         <div class="pane-head">
@@ -997,12 +1000,13 @@
         <button class="settings-nav-item" data-nav="reading" type="button"><svg class="icon"><use href="#i-view-preview"></use></svg><span>阅读风格</span></button>
         <button class="settings-nav-item" data-nav="publish" type="button"><svg class="icon"><use href="#i-publish"></use></svg><span>GitHub 发布</span></button>
         <button class="settings-nav-item" data-nav="update" type="button"><svg class="icon"><use href="#i-refresh"></use></svg><span>更新检查</span></button>
-        <div class="settings-nav-foot">Token 在 Windows 上优先使用系统 DPAPI 加密保存。</div>
+        <div class="settings-nav-foot"><b>知序 · v1.1.0</b>为安静的写作而作</div>
       </aside>
 
       <div class="settings-content" id="settingsContent">
         <!-- 通用 -->
         <section class="settings-pane active" data-pane="general">
+          <div class="editorial-page-head"><h2>常规设置</h2><p>把工作习惯，安放在顺手的位置</p></div>
           <div class="settings-group-title">常规</div>
           <div class="settings-card">
             <div class="setting-row">
@@ -1022,7 +1026,7 @@
                 <select id="windowMaterialSelect">
                   <option value="acrylic">磨砂玻璃（Acrylic）</option>
                   <option value="mica">系统 Mica（灰调）</option>
-                  <option value="solid">实色（性能最好）</option>
+                  <option value="solid" selected>实色（性能最好）</option>
                 </select>
               </div>
             </div>
@@ -1031,6 +1035,7 @@
 
         <!-- 编辑与预览 -->
         <section class="settings-pane" data-pane="editor">
+          <div class="editorial-page-head"><h2>编辑与预览</h2><p>让源码与成书各得其所</p></div>
           <div class="settings-group-title">视图</div>
           <div class="settings-card">
             <div class="setting-row">
@@ -1056,10 +1061,11 @@
 
         <!-- 阅读风格 -->
         <section class="settings-pane" data-pane="reading">
+          <div class="editorial-page-head"><h2>阅读风格</h2><p>把纸、字与光，调成你喜欢的样子</p></div>
           <div class="settings-group-title">书刊排版</div>
           <div class="settings-card">
             <div class="setting-row">
-              <div class="setting-info"><div class="setting-label">阅读风格</div><div class="setting-desc">书刊排版由下方纸张色决定具体版式与字族；夜读暖墨与经典模式不套用纸色。</div></div>
+              <div class="setting-info"><div class="setting-label">阅读风格</div><div class="setting-desc">书刊排版随下方纸色定制字族与排版，夜读与经典模式不适用。</div></div>
               <div class="setting-control">
                 <select id="readingStyleSelect">
                   <option value="scroll">书刊排版 · 随纸张色</option>
@@ -1069,7 +1075,7 @@
               </div>
             </div>
             <div class="setting-row">
-              <div class="setting-info"><div class="setting-label">预览字体</div><div class="setting-desc">只改预览页字族，编辑器仍保持等宽；选「跟随纸色」时由 15 组纸色各自决定字族。</div><div class="setting-desc" id="previewFontAvail" style="margin-top:6px;font-size:11px"></div></div>
+              <div class="setting-info"><div class="setting-label">预览字体</div><div class="setting-desc">只改预览字体，编辑器保持原样；选「跟随纸色」让各纸色各显其字。</div><div class="setting-desc" id="previewFontAvail" style="margin-top:6px;font-size:11px"></div></div>
               <div class="setting-control">
                 <div class="font-dropdown" id="fontDropdown">
                   <button type="button" class="font-dropdown-trigger" id="fontDropdownTrigger" aria-haspopup="listbox" aria-expanded="false">
@@ -1112,7 +1118,7 @@
               </div>
             </div>
             <div class="setting-row stacked">
-              <div class="setting-info"><div class="setting-label">纸张色</div><div class="setting-desc">15 组纸色各配一套专属排版与字族（整套单一字族，代码除外；可在「预览字体」中覆盖）；浅色纸与深色纸随亮 / 暗主题自动取用，色标、边框、纹理与字体同步适配。夜读暖墨与经典模式不适用。</div></div>
+              <div class="setting-info"><div class="setting-label">纸张色</div><div class="setting-desc">15 组浅深纸色，各配专属字族、行距与题头，随主题自动取用。</div></div>
               <div class="paper-picker" id="paperColorPicker" role="radiogroup" aria-label="纸张色">
                 <button type="button" class="paper-chip" data-paper="rouhe" role="radio" aria-checked="false">
                   <span class="paper-chip-head"><b>01 · 柔和暖白 × 暖雾墨</b><em>最简洁耐看</em><span class="paper-chip-current">当前选择</span></span>
@@ -1120,7 +1126,7 @@
                     <span class="paper-tile light" style="--tile:#FAFAF8"><b>Aa</b><i>柔和暖白</i><small>#FAFAF8</small></span>
                     <span class="paper-tile dark" style="--tile:#232527"><b>Aa</b><i>暖雾墨</i><small>#232527</small></span>
                   </span>
-                  <span class="paper-chip-desc"><b>编辑部清样</b> · 居中细线题头，01 / 等宽眉标章节，浅底细线提示块，行距 1.9</span>
+                  <span class="paper-chip-desc"><b>编辑部清样</b> · 行距 1.9</span>
                 </button>
                 <button type="button" class="paper-chip" data-paper="ziran" role="radio" aria-checked="false">
                   <span class="paper-chip-head"><b>02 · 自然米白 × 米岩灰</b><em>最适合长期阅读</em><span class="paper-chip-current">当前选择</span></span>
@@ -1128,7 +1134,7 @@
                     <span class="paper-tile light" style="--tile:#F7F6F2"><b>Aa</b><i>自然米白</i><small>#F7F6F2</small></span>
                     <span class="paper-tile dark" style="--tile:#282723"><b>Aa</b><i>米岩灰</i><small>#282723</small></span>
                   </span>
-                  <span class="paper-chip-desc"><b>书卷长读</b> · 居中题头 + 短金线，左竖线章节，首行缩进 2em，行距 2.02</span>
+                  <span class="paper-chip-desc"><b>书卷长读</b> · 行距 2.02</span>
                 </button>
                 <button type="button" class="paper-chip" data-paper="qingleng" role="radio" aria-checked="false">
                   <span class="paper-chip-head"><b>03 · 清透冷白 × 冷石黑</b><span class="paper-chip-current">当前选择</span></span>
@@ -1136,7 +1142,7 @@
                     <span class="paper-tile light" style="--tile:#F5F6F7"><b>Aa</b><i>清透冷白</i><small>#F5F6F7</small></span>
                     <span class="paper-tile dark" style="--tile:#22272B"><b>Aa</b><i>冷石黑</i><small>#22272B</small></span>
                   </span>
-                  <span class="paper-chip-desc"><b>冷调技术文档</b> · 左对齐标题配 2px 底线，§01 编号章节，全框细线表格，行距 1.82</span>
+                  <span class="paper-chip-desc"><b>冷调技术文档</b> · 行距 1.82</span>
                 </button>
                 <button type="button" class="paper-chip" data-paper="danya" role="radio" aria-checked="false">
                   <span class="paper-chip-head"><b>04 · 淡雅纸黄 × 古纸墨</b><span class="paper-chip-current">当前选择</span></span>
@@ -1144,7 +1150,7 @@
                     <span class="paper-tile light" style="--tile:#F3F1EB"><b>Aa</b><i>淡雅纸黄</i><small>#F3F1EB</small></span>
                     <span class="paper-tile dark" style="--tile:#2A2823"><b>Aa</b><i>古纸墨</i><small>#2A2823</small></span>
                   </span>
-                  <span class="paper-chip-desc"><b>纸浆手记</b> · 双线题头，「一、」中文数字章节配底线，引文上下细线，行距 1.98</span>
+                  <span class="paper-chip-desc"><b>纸浆手记</b> · 行距 1.98</span>
                 </button>
                 <button type="button" class="paper-chip" data-paper="jijian" role="radio" aria-checked="false">
                   <span class="paper-chip-head"><b>05 · 极简雾白 × 雾石灰</b><em>最清爽现代</em><span class="paper-chip-current">当前选择</span></span>
@@ -1152,7 +1158,7 @@
                     <span class="paper-tile light" style="--tile:#F8F9F8"><b>Aa</b><i>极简雾白</i><small>#F8F9F8</small></span>
                     <span class="paper-tile dark" style="--tile:#232728"><b>Aa</b><i>雾石灰</i><small>#232728</small></span>
                   </span>
-                  <span class="paper-chip-desc"><b>极简主义排印</b> · 无眉标无序号，大字距标题 + 一条细线，纯留白分段，无框表格</span>
+                  <span class="paper-chip-desc"><b>极简主义排印</b> · 纯留白分段</span>
                 </button>
                 <button type="button" class="paper-chip" data-paper="nuanhui" role="radio" aria-checked="false">
                   <span class="paper-chip-head"><b>06 · 高级暖灰 × 深暖灰</b><em>最有高级感</em><span class="paper-chip-current">当前选择</span></span>
@@ -1160,7 +1166,7 @@
                     <span class="paper-tile light" style="--tile:#F6F4F0"><b>Aa</b><i>高级暖灰</i><small>#F6F4F0</small></span>
                     <span class="paper-tile dark" style="--tile:#252422"><b>Aa</b><i>深暖灰</i><small>#252422</small></span>
                   </span>
-                  <span class="paper-chip-desc"><b>杂志专栏</b> · 左对齐大标题 + 眉标，01 — 章节横线，首字下沉，斜体引文配细金线</span>
+                  <span class="paper-chip-desc"><b>杂志专栏</b> · 行距 1.9</span>
                 </button>
                 <button type="button" class="paper-chip selected" data-paper="xuewu" role="radio" aria-checked="true">
                   <span class="paper-chip-head"><b>07 · 雪雾白 × 月影灰</b><em>重点推荐</em><span class="paper-chip-current">当前选择</span></span>
@@ -1270,6 +1276,7 @@
 
         <!-- GitHub 发布 -->
         <section class="settings-pane" data-pane="publish">
+          <div class="editorial-page-head"><h2>GitHub 发布</h2><p>安静地写，然后一键交到读者手里</p></div>
           <div class="settings-group-title">发布行为</div>
           <div class="settings-card">
             <div class="setting-row">
@@ -1321,6 +1328,7 @@
 
         <!-- 更新检查 -->
         <section class="settings-pane" data-pane="update">
+          <div class="editorial-page-head"><h2>更新检查</h2><p>保持与最新版本同步</p></div>
           <div class="settings-group-title">版本</div>
           <div class="settings-card">
             <div class="setting-row">

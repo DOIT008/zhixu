@@ -68,9 +68,11 @@ const path = require('path');
   };
 
   const alphaOf = (s) => {
-    const m = (s || '').match(/rgba?\([^)]*?,\s*([\d.]+)\)/);
-    if (!m) return /^rgb\(/.test(s || '') ? 1 : null; // 实色 rgb 视为 alpha=1
-    return parseFloat(m[1]);
+    if (/^rgb\(/.test(s || '')) return 1; // 实色 rgb 视为 alpha=1
+    const c = (s || '').match(/color\(srgb [\d.]+ [\d.]+ [\d.]+ \/ ([\d.]+)\)/);
+    if (c) return Number(c[1]);
+    const m = (s || '').match(/rgba\([^)]*?,\s*([\d.]+)\)/);
+    return m ? parseFloat(m[1]) : null;
   };
 
   const light = await page.evaluate(() => {
@@ -98,7 +100,7 @@ const path = require('path');
   }));
   const laM = alphaOf(lightBg.modal), laV = alphaOf(lightBg.viewer);
   check('亮色弹窗为近实色(≥0.9)', laM !== null && laM >= 0.9, lightBg.modal);
-  check('亮色普通弹窗与图片预览透明度一致', laM === laV, `${lightBg.modal} / ${lightBg.viewer}`);
+  check('书案体系：亮色弹窗与图片展台均为实色', laM === 1 && laV === 1, `${lightBg.modal} / ${lightBg.viewer}`);
   await page.screenshot({ path: path.join(__dirname, 'font-modal-light.png') });
 
   await page.evaluate(() => document.body.classList.add('theme-dark'));
@@ -109,8 +111,8 @@ const path = require('path');
   }));
   const daM = alphaOf(darkBg.modal), daV = alphaOf(darkBg.viewer);
   check('暗色弹窗为近实色(≥0.9)', daM !== null && daM >= 0.9, darkBg.modal);
-  check('暗色普通弹窗与图片预览透明度一致', daM === daV, `${darkBg.modal} / ${darkBg.viewer}`);
-  check('明暗弹窗透明度级别一致', laM === daM, `亮 ${laM} / 暗 ${daM}`);
+  check('书案体系：暗色弹窗与图片展台均为实色', daM === 1 && daV === 1, `${darkBg.modal} / ${darkBg.viewer}`);
+  check('明暗弹窗均为不透明纸面', laM === 1 && daM === 1, `亮 ${laM} / 暗 ${daM}`);
   await page.screenshot({ path: path.join(__dirname, 'font-modal-dark.png') });
 
   check('无 JS 错误', errors.length === 0, errors.join(' | '));

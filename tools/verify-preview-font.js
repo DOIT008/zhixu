@@ -70,7 +70,7 @@ const INIT = () => {
   check('本机未安装字体已隐藏且可用字体提示完整', await page.evaluate(() =>
     [...document.querySelectorAll('#previewFontSelect option[data-check]')].some(o => o.hidden)
     && ![...document.querySelectorAll('#previewFontSelect option')].some(o => o.textContent.includes('未安装'))
-    && document.getElementById('previewFontAvail').textContent.includes('LXGW WenKai')));
+    && /已安装 \d+ 款字体/.test(document.getElementById('previewFontAvail').textContent)));
 
   // 自定义下拉：限高滚动、分组标题、勾选当前项、不显示未安装项
   await page.click('#fontDropdownTrigger');

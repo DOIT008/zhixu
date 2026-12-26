@@ -818,8 +818,8 @@
       else { opt.hidden = true; hidden++; }
     });
     const hint = $('previewFontAvail');
-    if (hint) hint.textContent = '本机可用：' + (avail.join('、') || '仅系统默认字体')
-      + (hidden ? `（${hidden} 款未安装的商业字体已隐藏）` : '');
+    if (hint) hint.textContent = `已安装 ${avail.length} 款字体，可在下拉中试选`
+      + (hidden ? `（${hidden} 款未安装字体已隐藏）` : '');
   }
   // 预览字体自定义下拉：限高滚动、分组清晰、当前项勾选；与原生 select 值同步
   function initFontDropdown() {
@@ -1259,6 +1259,27 @@
       statusEl.classList.add('save-flash');
     }
     lastSaveLevel = saveLevel;
+
+    // 书案题签：随当前文档名与保存状态同步
+    const colophon = $('editorialColophon');
+    if (colophon) {
+      const title = state.currentFile ? basename(state.currentFile).replace(/\.md$/i, '') : '知序：一支安静的笔';
+      const dot = document.createElement('i');
+      const em = document.createElement('em');
+      em.textContent = state.dirty ? '未保存' : saveText;
+      colophon.replaceChildren(document.createTextNode(title), dot, em);
+    }
+    const deskTag = document.querySelector('.editorial-desk-tag');
+    if (deskTag) {
+      const wsLabel = ws ? String(ws).replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop() : '案头';
+      const nodes = tree.querySelectorAll('.tree-node');
+      const dirs = tree.querySelectorAll('.tree-node.dir').length;
+      const b = document.createElement('b');
+      b.textContent = `案头 · ${wsLabel}`;
+      const span = document.createElement('span');
+      span.textContent = `${nodes.length - dirs} 篇文档 · ${dirs} 个文件夹`;
+      deskTag.replaceChildren(b, span);
+    }
 
     // 目录树当前文件标记未保存
     tree.querySelectorAll('.tree-node').forEach((node) => {
@@ -4513,6 +4534,34 @@
     if (toolOverflow && !keepOpen(toolOverflow)) toolOverflow.classList.remove('open');
   }
 
+  // 书案工作台：「插入」「格式」两个文字下拉，收纳低频控件但保留全部原 DOM 与事件
+  function initWowDropdowns() {
+    document.addEventListener('click', (event) => {
+      const trigger = event.target.closest && event.target.closest('.wow-drop-trigger');
+      if (trigger) {
+        event.stopPropagation();
+        const wrap = trigger.closest('.wow-dropdown');
+        const on = wrap.classList.toggle('open');
+        document.querySelectorAll('.wow-dropdown').forEach((d) => { if (d !== wrap) d.classList.remove('open'); });
+        trigger.setAttribute('aria-expanded', String(on));
+      } else {
+        document.querySelectorAll('.wow-dropdown').forEach((d) => {
+          if (!d.contains(event.target)) { d.classList.remove('open'); return; }
+          // 复合控件（颜色、表格、对齐等）需保持下拉打开以操作次级面板
+          const keepOpen = event.target.closest && event.target.closest(
+            '.custom-select, .color-picker, .table-picker, .align-picker, .indent-picker',
+          );
+          if (!keepOpen && event.target.closest && event.target.closest('.wow-drop-menu')) {
+            d.classList.remove('open');
+          }
+        });
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') document.querySelectorAll('.wow-dropdown.open').forEach((d) => d.classList.remove('open'));
+    });
+  }
+
   // 工具栏溢出收纳：窗口变窄时把放不下的工具依次移进「更多」菜单，变宽自动还原。
   // 移动的是原 DOM 节点，因此按钮上已绑定的事件、复合控件的下拉都完整保留。
   let toolbarSlots = [];
@@ -5251,9 +5300,8 @@
     }
     const ed = (state.config && state.config.editor) || {};
     if ($('settingsWsHint')) {
-      $('settingsWsHint').textContent = state.workspace
-        ? `当前工作区：${state.workspace}（发布配置仅对该文件夹生效）`
-        : '当前工作区：未选择（请先打开文件夹，再配置对应仓库）';
+      $('settingsWsHint').textContent = '更改即时生效，无需重启 · 当前工作区 '
+        + (state.workspace || '未选择');
       $('settingsWsHint').classList.toggle('warn', !state.workspace);
     }
     $('autoSaveEnabled').checked = Boolean(ed.autoSave);
@@ -5273,9 +5321,9 @@
         customInput.value = String(width);
       }
     }
-    // 窗口材质：acrylic / mica / solid，老配置缺省 acrylic
+    // 窗口材质：acrylic / mica / solid，书案体系缺省实色以维持纸面材质
     if ($('windowMaterialSelect')) {
-      $('windowMaterialSelect').value = ['acrylic', 'mica', 'solid'].includes(ed.windowMaterial) ? ed.windowMaterial : 'acrylic';
+      $('windowMaterialSelect').value = ['acrylic', 'mica', 'solid'].includes(ed.windowMaterial) ? ed.windowMaterial : 'solid';
     }
     // 阅读风格：书刊排版（随纸张色）/ 夜读暖墨 / 经典；旧 modern/manuscript 配置归一到书刊排版
     if ($('readingStyleSelect')) {
@@ -5403,7 +5451,7 @@
       autoSave: $('autoSaveEnabled').checked,
       autoSaveDelay: Math.max(5, Math.min(600, Number($('autoSaveDelay').value) || 30)),
       previewWidth,
-      windowMaterial: $('windowMaterialSelect') ? $('windowMaterialSelect').value : 'acrylic',
+      windowMaterial: $('windowMaterialSelect') ? $('windowMaterialSelect').value : 'solid',
       readingStyle: $('readingStyleSelect') && READING_STYLES.includes($('readingStyleSelect').value)
         ? $('readingStyleSelect').value : 'scroll',
       paperColor: ($('paperColorPicker') && $('paperColorPicker').querySelector('.paper-chip.selected')?.dataset.paper) || 'xuewu',
@@ -5931,6 +5979,7 @@
     $('btnPublishNow').addEventListener('click', () => handleAction('publish:now'));
 
     // 工具栏溢出收纳需在全部按钮事件绑定完成后初始化
+    initWowDropdowns();
     initToolbarOverflow();
 
     $('btnFocusMode').addEventListener('click', () => setFocusMode());
@@ -7241,7 +7290,7 @@
   // 窗口材质三选一：acrylic（磨砂透壁纸）/ mica（系统灰调）/ solid（实色）。
   // 成功时给 body 加 window-material 类走磨砂 CSS；solid 或失败时不加，走默认实色。
   function applyWindowMaterialMode(mode) {
-    const m = ['acrylic', 'mica', 'solid'].includes(mode) ? mode : 'acrylic';
+    const m = ['acrylic', 'mica', 'solid'].includes(mode) ? mode : 'solid';
     document.body.classList.remove('window-material');
     try {
       Promise.resolve(api.applyWindowMaterial(m)).then((ok) => {
