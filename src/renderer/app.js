@@ -58,7 +58,6 @@
     lineHeight: 2,         /* 源码行更舒展，缓解行距拥挤 */
     previewWidth: 760,     /* 仅预览视图正文限宽；0 = 铺满不限宽 */
     theme: 'light',
-    mood: 'auto',
     syntaxHighlight: true,
     viewMode: 'split',
     wysiwyg: false,
@@ -1133,56 +1132,11 @@
     document.body.classList.toggle('source-plain', !state.syntaxHighlight);
   }
 
-  // 情绪色：全天四段都有配色，支持手动覆盖（auto/清晨/白天/黄昏/夜间）
-  const MOODS = ['mood-morning', 'mood-day', 'mood-dusk', 'mood-night'];
-  const MOOD_LABELS = {
-    'mood-morning': '清晨',
-    'mood-day': '白昼',
-    'mood-dusk': '黄昏',
-    'mood-night': '夜间'
-  };
-  function moodByHour(hour) {
-    if (hour >= 5 && hour < 11) return 'morning';
-    if (hour >= 11 && hour < 17) return 'day';
-    if (hour >= 17 && hour < 19) return 'dusk';
-    return 'night';
-  }
-  function currentMood() {
-    const key = state.mood && state.mood !== 'auto'
-      ? state.mood
-      : moodByHour(new Date().getHours());
-    return `mood-${key}`;
-  }
-  function applyMood() {
-    const mood = currentMood();
-    document.body.classList.remove(...MOODS);
-    document.body.classList.add(mood);
-    // 状态栏显示当前情绪色名称，让主题色"看得见"
-    const label = $('statusMood');
-    if (label) label.textContent = `${MOOD_LABELS[mood] || '白昼'} · 情绪色`;
-    // 菜单选中态同步
-    document.querySelectorAll('[data-mood]').forEach((el) => {
-      const val = el.dataset.mood;
-      const active = val === 'auto' ? state.mood === 'auto' : `mood-${val}` === mood && state.mood !== 'auto';
-      el.classList.toggle('active', active);
-    });
-  }
-  function setMood(value) {
-    state.mood = value;
-    applyMood();
-    saveEditorConfig({ mood: value });
-    const text = value === 'auto'
-      ? `已跟随时间 · 当前 ${MOOD_LABELS[currentMood()]}`
-      : `已切换到 ${MOOD_LABELS[currentMood()]} 情绪色`;
-    toast(text, 'success');
-  }
-
   function applyTheme() {
     const dark = state.theme === 'dark';
     const sepia = state.theme === 'sepia';
     document.body.classList.toggle('theme-dark', dark);
     document.body.classList.toggle('theme-sepia', sepia);
-    applyMood();
     applyPaperColor(state.config && state.config.editor && state.config.editor.paperColor);
     const btn = $('btnToggleTheme');
     if (btn) {
@@ -4526,8 +4480,6 @@
     document.querySelectorAll('.dropdown.submenu-open').forEach((dropdown) => {
       if (!keepOpen(dropdown)) dropdown.classList.remove('submenu-open');
     });
-    const statusMoodWrap = $('statusMoodWrap');
-    if (statusMoodWrap && !keepOpen(statusMoodWrap)) statusMoodWrap.classList.remove('open');
     const appMenu = $('appMenu');
     if (appMenu && !keepOpen(appMenu)) appMenu.classList.remove('open');
     const toolOverflow = $('toolbarOverflow');
@@ -5695,11 +5647,6 @@
       case 'view:log': return toggleLog();
       case 'view:sidebar': return toggleSidebar();
       case 'view:playground': return openPlayground();
-      case 'mood:auto':
-      case 'mood:morning':
-      case 'mood:day':
-      case 'mood:dusk':
-      case 'mood:night': return setMood(action.slice(5));
       case 'publish:now': return openPublishDialog();
       case 'publish:pull': return pullFromRepository();
       case 'publish:settings': return openSettings();
@@ -5873,17 +5820,6 @@
         if (dropdown) dropdown.classList.toggle('submenu-open', isOpen);
       });
     }
-    const statusMoodBtn = $('statusMood');
-    if (statusMoodBtn) {
-      statusMoodBtn.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const wrap = $('statusMoodWrap');
-        const willOpen = !wrap.classList.contains('open');
-        closeFloatingMenus(wrap);
-        wrap.classList.toggle('open', willOpen);
-      });
-    }
-
     $('tabbar').addEventListener('contextmenu', (event) => {
       const el = event.target.closest('.tab');
       if (!el) return;
@@ -7339,8 +7275,6 @@
       applySyntaxHighlight();
       const cfgTheme = state.config.editor.theme;
       state.theme = cfgTheme === 'dark' || cfgTheme === 'sepia' ? cfgTheme : 'light';
-      const savedMood = state.config.editor.mood;
-      state.mood = ['auto', 'morning', 'day', 'dusk', 'night'].includes(savedMood) ? savedMood : 'auto';
       applyTheme();
       // 窗口材质：按配置三选一（acrylic 磨砂 / mica / solid 实色），异步启用不阻塞首屏。
       applyWindowMaterialMode(state.config.editor.windowMaterial);
@@ -7358,8 +7292,6 @@
           }).catch(() => {});
         });
       } catch (_) { /* 非 Tauri 环境忽略 */ }
-      // 时段情绪色每 5 分钟刷新一次，跨时段自动切换（手动指定时保持不变）
-      setInterval(applyMood, 5 * 60 * 1000);
       setPreviewOutlineVisible(state.config.editor.previewOutline !== false, false);
       setViewMode(state.config.editor.viewMode || 'split', false);
       state.focusMode = !!state.config.editor.focusMode;

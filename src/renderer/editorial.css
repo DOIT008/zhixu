@@ -340,40 +340,8 @@ body.ui-prop-sujian .paper-tile, body.ui-prop-sumo .paper-tile { border-radius: 
 body.ui-prop-sumo .paper-tile { border-radius: 3px; }
 body.ui-prop-sujian .paper-chip-desc b, body.ui-prop-sumo .paper-chip-desc b { color: var(--text-soft); }
 
-/* 取消时段情绪色：强调色全时段统一，避免与 15 组纸色互相打架 */
-body.ui-prop-sujian.mood-morning, body.ui-prop-sujian.mood-day,
-body.ui-prop-sujian.mood-dusk, body.ui-prop-sujian.mood-night,
-body.ui-prop-sujian.theme-dark.mood-morning, body.ui-prop-sujian.theme-dark.mood-day,
-body.ui-prop-sujian.theme-dark.mood-dusk, body.ui-prop-sujian.theme-dark.mood-night {
-  --accent: #3f6b58;
-  --accent-strong: #315645;
-  --accent-soft: rgba(63, 107, 88, .10);
-}
-body.ui-prop-sujian.theme-dark.mood-morning, body.ui-prop-sujian.theme-dark.mood-day,
-body.ui-prop-sujian.theme-dark.mood-dusk, body.ui-prop-sujian.theme-dark.mood-night {
-  --accent: #84ae98;
-  --accent-strong: #a0c5b0;
-  --accent-soft: rgba(132, 174, 152, .13);
-}
-body.ui-prop-sumo.mood-morning, body.ui-prop-sumo.mood-day,
-body.ui-prop-sumo.mood-dusk, body.ui-prop-sumo.mood-night,
-body.ui-prop-sumo.theme-dark.mood-morning, body.ui-prop-sumo.theme-dark.mood-day,
-body.ui-prop-sumo.theme-dark.mood-dusk, body.ui-prop-sumo.theme-dark.mood-night {
-  --accent: #3c4c58;
-  --accent-strong: #2b3943;
-  --accent-soft: rgba(60, 76, 88, .10);
-}
-body.ui-prop-sumo.theme-dark.mood-morning, body.ui-prop-sumo.theme-dark.mood-day,
-body.ui-prop-sumo.theme-dark.mood-dusk, body.ui-prop-sumo.theme-dark.mood-night {
-  --accent: #9fb0bc;
-  --accent-strong: #bac8d2;
-  --accent-soft: rgba(159, 176, 188, .13);
-}
-
 /* 状态点与工具栏彩色字：回归中性，只保留必要语义 */
-body.ui-prop-sujian .status-dot, body.ui-prop-sumo .status-dot,
-body.ui-prop-sujian .mood-dot, body.ui-prop-sumo .mood-dot,
-body.ui-prop-sujian #statusMood::before, body.ui-prop-sumo #statusMood::before {
+body.ui-prop-sujian .status-dot, body.ui-prop-sumo .status-dot {
   border-radius: 0;
   background: var(--text-faint);
 }
@@ -744,7 +712,6 @@ body.ui-prop-sujian .rail-tick.level-6::before { background: var(--paper-line); 
 body.ui-prop-sujian .rail-tick.active::before,
 body.ui-prop-sujian .rail-tick:hover::before { background: var(--accent); }
 body.ui-prop-sujian .book-progress > i { background: var(--accent) !important; }
-body.ui-prop-sujian #statusMood { padding-left: 0; }
 
 /* ---------- ui-editorial.css ---------- */
 /* ==========================================================================
@@ -1468,7 +1435,7 @@ body.ui-editorial .quick-open-modal .quick-list {
    「书案」全界面补齐：弹窗之外的所有角落
    叠加在 ui-style-proposal.css + ui-wow-layout.css + ui-editorial.css + ui-editorial-dialog.css 之上
    覆盖：右键菜单 / 菜单下拉 / 搜索 / 大纲 / Toast / 日志抽屉 / 专注条 / 图片预览 /
-         空态 / 开关 / 表单 / 弹出层 / 命令面板 / 状态栏情绪菜单
+         空态 / 开关 / 表单 / 弹出层 / 命令面板
    ========================================================================== */
 
 /* ---------- 1. 通用浮层：一律案上笺纸，1px 细线 + 单层轻投影 ---------- */
@@ -1478,7 +1445,6 @@ body.ui-editorial .color-popover,
 body.ui-editorial .table-grid-popover,
 body.ui-editorial .align-popover,
 body.ui-editorial .toolbar-overflow-menu,
-body.ui-editorial .status-mood-menu,
 body.ui-editorial .context-menu,
 body.ui-editorial .font-dropdown-menu,
 body.ui-editorial .app-menu-panel {
@@ -1495,7 +1461,6 @@ body.ui-editorial.theme-dark .color-popover,
 body.ui-editorial.theme-dark .table-grid-popover,
 body.ui-editorial.theme-dark .align-popover,
 body.ui-editorial.theme-dark .toolbar-overflow-menu,
-body.ui-editorial.theme-dark .status-mood-menu,
 body.ui-editorial.theme-dark .context-menu,
 body.ui-editorial.theme-dark .font-dropdown-menu,
 body.ui-editorial.theme-dark .app-menu-panel {
@@ -2043,7 +2008,6 @@ body.ui-editorial .outline-item:hover,
 body.ui-editorial .settings-nav-item.active,
 body.ui-editorial .quick-open-item.active,
 body.ui-editorial .focus-bar button.active,
-body.ui-editorial .dropdown button[data-mood].active,
 body.ui-editorial .playground-tabs button.active,
 body.ui-editorial .playground-item.active {
   background: transparent !important;
@@ -2063,7 +2027,6 @@ body.ui-editorial .quick-open-item.active {
   color: var(--text) !important;
 }
 body.ui-editorial .focus-bar button.active,
-body.ui-editorial .dropdown button[data-mood].active,
 body.ui-editorial .playground-tabs button.active {
   color: var(--seal) !important;
   font-weight: 600 !important;
